@@ -161,6 +161,9 @@ const groveCatalog = <String, List<String>>{
     'Créditos e licenças',
   ],
   'PAUSED': ['PAUSE', 'PAUSA', 'PAUSADO'],
+  'Chests': ['Coffres', 'Cofres', 'Baús'],
+  'Secrets': ['Secrets', 'Secretos', 'Segredos'],
+  'Campfires': ['Feux de camp', 'Hogueras', 'Fogueiras'],
   'Resume': ['Reprendre', 'Continuar', 'Continuar'],
   'Restart level': [
     'Recommencer le niveau',

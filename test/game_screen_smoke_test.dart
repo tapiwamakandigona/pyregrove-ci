@@ -50,6 +50,12 @@ void main() {
         reason: 'the tutorial must demonstrate a checkpoint being lit');
     // Content quotas: 2 plain chests + 2 secret chests behind cracked walls.
     expect(game.session.chestTotal, 4);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PauseOverlay(
+      session: game.session, onResume: () {}, onLeave: () {},
+    ))));
+    for (final label in ['Forest Edge','Chests 0/4','Secrets 0/2','Campfires 0/2']) {
+      expect(find.text(label), findsOneWidget);
+    }
     expect(game.session.chests.where((c) => c.secret).length, 2);
   });
 }

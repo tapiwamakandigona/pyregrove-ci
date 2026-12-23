@@ -3,7 +3,7 @@ description: "Pyregrove — pixel action-platformer in a cursed burning forest. 
 publish_to: 'none'
 
 # versionName+versionCode for Android.
-version: 1.0.0-alpha.31+43
+version: 1.0.0-alpha.32+44
 
 environment:
   sdk: ^3.8.1

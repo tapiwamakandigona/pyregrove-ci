@@ -166,6 +166,7 @@ class _GameScreenState extends State<GameScreen> {
           game: _game,
           overlayBuilderMap: {
             EmberGame.overlayPause: (context, game) => PauseOverlay(
+              session: game.session,
               onResume: game.resumeGame,
               onRestart: _replay,
               onLeave: _leave,
@@ -217,6 +218,7 @@ class _Panel extends StatelessWidget {
 }
 
 class PauseOverlay extends StatelessWidget {
+  final LevelSession? session;
   final VoidCallback onResume;
   final VoidCallback onLeave;
 
@@ -226,6 +228,7 @@ class PauseOverlay extends StatelessWidget {
   final VoidCallback? onRestart;
   const PauseOverlay({
     super.key,
+    this.session,
     required this.onResume,
     required this.onLeave,
     this.onRestart,
@@ -245,6 +248,7 @@ class PauseOverlay extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
+        if (session case final run?) _RunProgress(run),
         const SizedBox(height: 20),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -260,6 +264,98 @@ class PauseOverlay extends StatelessWidget {
             child: const GroveText('Restart level'),
           ),
         TextButton(onPressed: onLeave, child: const GroveText('Leave level')),
+      ],
+    );
+  }
+}
+
+class _RunProgress extends StatelessWidget {
+  const _RunProgress(this.run);
+  final LevelSession run;
+
+  @override
+  Widget build(BuildContext context) {
+    final secrets = run.chests.where((c) => c.secret).length;
+    final fires = run.checkpoints.where((c) => c.lit).length;
+    final stats = [
+      if (run.chestTotal > 0) ('Chests', run.chestsOpened, run.chestTotal),
+      if (secrets > 0) ('Secrets', run.secretsFound, secrets),
+      if (run.checkpoints.isNotEmpty)
+        ('Campfires', fires, run.checkpoints.length),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 6),
+        Text(
+          run.level.name,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (stats.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final (label, found, total) in stats)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF172432),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: found == total
+                          ? const Color(0xFF94D89F)
+                          : const Color(0xFF465261),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          found == total
+                              ? Icons.check_circle
+                              : switch (label) {
+                                  'Chests' => Icons.inventory_2_rounded,
+                                  'Secrets' => Icons.diamond_rounded,
+                                  _ => Icons.local_fire_department_rounded,
+                                },
+                          size: 17,
+                          color: found == total
+                              ? const Color(0xFF94D89F)
+                              : switch (label) {
+                                  'Chests' => const Color(0xFFFFCF72),
+                                  'Secrets' => const Color(0xFFA8CAFF),
+                                  _ => const Color(0xFFFF9261),
+                                },
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${gt(context, label)} $found/$total',
+                          key: ValueKey('progress-$label'),
+                          style: TextStyle(
+                            color: found == total
+                                ? const Color(0xFF94D89F)
+                                : Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
