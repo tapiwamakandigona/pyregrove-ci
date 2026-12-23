@@ -46,6 +46,11 @@ void main() {
     AppState.save.recordFor('w1_l1').finished = true;
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
     await tester.pumpAndSettle();
+    // Settings is a lazy ListView; scroll the row into view (P1-02-AK added
+    // the movement-style row above it).
+    await tester.scrollUntilVisible(find.text('Reset save'), 100);
+    await tester.ensureVisible(find.text('Reset save'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset save'));
     await tester.pumpAndSettle();
     expect(find.text('Reset save?'), findsOneWidget);

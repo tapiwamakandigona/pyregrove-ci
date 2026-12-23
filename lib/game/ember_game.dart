@@ -40,12 +40,14 @@ import 'camera_frame.dart';
 import 'flex_viewport.dart';
 import 'components/apple_arc_preview.dart';
 import 'components/ash_decal.dart';
+import 'components/dash_fx.dart';
 import 'components/decor_layer.dart';
 import 'components/enemy_component.dart';
 import 'components/fx.dart';
 import 'components/coin_fly.dart';
 import 'components/hud.dart';
 import 'components/items_component.dart';
+import 'components/level_pieces.dart';
 import 'components/parallax_bg.dart';
 import 'components/perf_overlay.dart';
 import 'components/player_component.dart';
@@ -53,11 +55,16 @@ import 'components/sign_bubble.dart';
 import 'components/tile_layer.dart';
 import 'core_loadout.dart';
 import 'difficulty.dart';
+import 'gamepad_input.dart';
+import 'gamepad_map.dart' show PadVerb;
+import 'input_bindings.dart';
 import 'input_intent.dart';
 import 'level/level_data.dart';
 import 'player/player_core.dart';
 import 'swing_weight.dart';
 import 'session.dart';
+import 'touch_layout.dart';
+import 'tutorial_core.dart';
 import 'tuning.dart';
 
 // NOTE ON THE MIXINS (v1.0.0-alpha.3 touch-input fix, the REAL alpha.1 bug):
@@ -111,6 +118,10 @@ class EmberGame extends FlameGame
     fill: fillScreen,
   );
 
+  /// P1-11-AK: the player's keyboard bindings (Pause -> Controls). The
+  /// same object Settings saves, so a rebind applies on resume.
+  final InputBindings keyBindings;
+
   static const overlayPause = 'pause';
   static const overlayResults = 'results';
   static const overlayFail = 'fail';
@@ -129,7 +140,22 @@ class EmberGame extends FlameGame
     bool? hudMirroredOverride,
     double? hudLiftOverride,
     bool? fillScreenOverride,
-  }) : fillScreen =
+    TouchLayout? touchLayoutOverride,
+    bool? joystickOverride,
+    InputBindings? bindingsOverride,
+  }) : keyBindings =
+           bindingsOverride ??
+           AudioService.instance?.settings.bindings ??
+           InputBindings.defaults(),
+       touchJoystick =
+           joystickOverride ??
+           AudioService.instance?.settings.touchJoystick ??
+           false,
+       touchLayout =
+           touchLayoutOverride ??
+           AudioService.instance?.settings.touchLayout ??
+           TouchLayout.empty,
+       fillScreen =
            fillScreenOverride ??
            AudioService.instance?.settings.fillScreen ??
            false,
@@ -243,6 +269,51 @@ class EmberGame extends FlameGame
   bool touchLeft = false;
   bool touchRight = false;
   bool touchDown = false;
+
+  final WallDustTimer _wallDust = WallDustTimer();
+
+  /// P1-12-AK: inline tutorial popups (drawn by TutorialPopup).
+  TutorialCoach coach = TutorialCoach();
+  final List<PlayerEvent> _framePlayerEvents = [];
+  bool _frameAppleThrown = false;
+
+  /// Learned verbs from the save. A player who finished the first level
+  /// before P1-12 already knows its verbs.
+  Set<TutorialVerb> tipsFromSave() {
+    if (!AppState.isReady) return {};
+    final save = AppState.save;
+    return {
+      for (final v in TutorialVerb.values)
+        if (save.tipsSeen.contains(v.name)) v,
+      if (save.tutorialSeen) ...kTipsKnownFromFirstLevel,
+    };
+  }
+
+  void _updateCoach(double dt) {
+    coach.update(
+      dt,
+      TipWorld(
+        tileAt: session.tileAt,
+        player: session.player,
+        enemies: [
+          for (final e in session.enemies)
+            if (e.alive) (x: e.centerX, y: e.centerY),
+        ],
+        applesHeld: session.applesHeld,
+        appleThrown: _frameAppleThrown,
+      ),
+      _framePlayerEvents,
+    );
+    _framePlayerEvents.clear();
+    _frameAppleThrown = false;
+    if (coach.seenChanged && AppState.isReady) {
+      coach.seenChanged = false;
+      AppState.save.tipsSeen.addAll(coach.seen.map((v) => v.name));
+    }
+  }
+
+  /// P1-09-AK: the joystick's dash aim (-1 up .. 1 down); 0 with arrows.
+  double touchAimY = 0;
   bool _touchJumpHeld = false;
   bool _touchJumpEdge = false;
   bool _touchAttackEdge = false;
@@ -254,6 +325,9 @@ class EmberGame extends FlameGame
 
   final Set<LogicalKeyboardKey> _keys = {};
   bool _keyJumpEdge = false;
+
+  /// Test hook (P1-11-AK): a keyboard jump press is pending this frame.
+  bool get debugKeyJumpEdge => _keyJumpEdge;
   bool _keyAttackEdge = false;
   bool _keyThrowEdge = false;
   bool _keyRollEdge = false;
@@ -311,7 +385,7 @@ class EmberGame extends FlameGame
 
   @override
   Future<void> onLoad() async {
-    final source = await Flame.bundle.loadString('assets/levels/$levelId.txt');
+    final source = await Flame.bundle.loadString("assets/${levelId.startsWith('trail_') ? 'trails' : 'levels'}/$levelId.txt");
     final level = LevelData.parse(source);
     final loadout = AppState.isReady
         ? Loadout.fromSave(AppState.save)
@@ -326,6 +400,7 @@ class EmberGame extends FlameGame
           : Difficulty.medium,
     );
     sessionReady = true;
+    coach = TutorialCoach(seen: tipsFromSave());
 
     camera.viewfinder.anchor = Anchor.center;
     _camSmoothX = session.player.body.centerX;
@@ -348,6 +423,7 @@ class EmberGame extends FlameGame
 
     hold(world.add(DecorLayerComponent()));
     hold(world.add(TileLayerComponent()));
+    hold(world.add(LevelPiecesComponent())); // P2-AK level pieces
     hold(world.add(ItemsComponent()));
     hold(world.add(_playerComponent = PlayerComponent()));
     hold(world.add(AppleArcPreview())); // AKP-4c
@@ -397,11 +473,13 @@ class EmberGame extends FlameGame
   // 320-dp-tall phone (scale 1.6) and cut cluster coverage to ~18%; the
   // Large preset (x1.2) restores roughly the old footprint for players who
   // want it.
-  static const hudBtnBase = 44.0; // arrows + sword
-  static const hudJumpBtnBase = 50.0; // jump reads biggest, AK-style
-  static const hudSmallBtnBase = 38.0; // dash / apple / down / pause
-  static const hudPad = 8.0;
-  static const hudGap = 6.0;
+  // P1-08-AK: the geometry moved to touch_layout.dart (shared with the
+  // layout editor); these names stay for existing callers.
+  static const hudBtnBase = kHudBtnBase; // arrows + sword
+  static const hudJumpBtnBase = kHudJumpBtnBase; // jump reads biggest
+  static const hudSmallBtnBase = kHudSmallBtnBase; // dash/apple/down/pause
+  static const hudPad = kHudPad;
+  static const hudGap = kHudGap;
 
   /// Control-size multiplier from Settings (AudioSettings.controlScale),
   /// read once per level. Pause and the readout never scale.
@@ -419,6 +497,18 @@ class EmberGame extends FlameGame
   /// px off the bottom edge, clamped so the tallest cluster button stays
   /// below the readout / pause row. Read once per level, like [hudScale].
   final double hudLift;
+
+  /// P1-08-AK: the player's own button layout (Settings > Move and resize
+  /// buttons). Empty = the default layout above. Read once per level.
+  final TouchLayout touchLayout;
+
+  /// P1-09-AK: the on-screen joystick replaces the arrows and the down
+  /// chevron (Settings > Joystick). Read once per level.
+  final bool touchJoystick;
+  HudJoystick? _joystick;
+
+  /// The joystick, when it is on (tests and the editor read it).
+  HudJoystick? get joystick => _joystick;
 
   HudHoldButton? _btnLeft, _btnRight, _btnDown;
   HudHoldButton? _btnDash, _btnSword, _btnJump, _btnPause;
@@ -442,20 +532,12 @@ class EmberGame extends FlameGame
   /// Safe-area padding converted from screen logical px to viewport units.
   /// The fixed-resolution viewport is scaled uniformly and letterboxed; any
   /// part of an inset that falls inside the letterbox band costs nothing.
-  EdgeInsets get hudSafeInsets {
-    final vw = viewW;
-    final scale = math.min(_canvas.x / vw, _canvas.y / viewHeight);
-    if (scale <= 0) return EdgeInsets.zero;
-    final boxX = (_canvas.x - vw * scale) / 2;
-    final boxY = (_canvas.y - viewHeight * scale) / 2;
-    double side(double inset, double box) => math.max(0, (inset - box) / scale);
-    return EdgeInsets.fromLTRB(
-      side(_safePadding.left, boxX),
-      side(_safePadding.top, boxY),
-      side(_safePadding.right, boxX),
-      side(_safePadding.bottom, boxY),
-    );
-  }
+  EdgeInsets get hudSafeInsets => safeInsetsInView(
+    canvas: Size(_canvas.x, _canvas.y),
+    padding: _safePadding,
+    viewW: viewW,
+    viewH: viewHeight,
+  );
 
   @override
   void onGameResize(Vector2 size) {
@@ -467,79 +549,53 @@ class EmberGame extends FlameGame
   void _layoutHud() {
     if (_btnLeft == null) return; // HUD not built yet
     final ins = hudSafeInsets;
-    // Mirrored layout: lay the clusters out in the mirror image's inset frame
-    // (left/right insets swapped), then reflect every cluster button across
-    // the view's vertical axis. The arrows are swapped back afterwards so
-    // LEFT still sits left of RIGHT.
-    final clusterInsL = hudMirrored ? ins.right : ins.left;
-    final clusterInsR = hudMirrored ? ins.left : ins.right;
-    final left = hudPad + clusterInsL;
     final vw = viewW;
-    final right = vw - hudPad - clusterInsR;
-    final top = hudPad + ins.top;
-    // Control height: lift both clusters, but the tallest cluster button
-    // (spell, capping the dash column) must stay inside the top safe pad.
-    final spellTopUnlifted =
-        viewHeight - hudPad - ins.bottom - hudBtn - (hudSmallBtn + hudGap) * 2;
-    final lift = clampedControlLift(hudLift, spellTopUnlifted - top);
-    final bottom = viewHeight - hudPad - ins.bottom - lift;
-
-    // Left cluster: arrows bottom-aligned, down-chevron beside them.
-    final bottomY = bottom - hudBtn;
-    _btnLeft!.position.setValues(left, bottomY);
-    _btnRight!.position.setValues(left + hudBtn + hudGap, bottomY);
-    _btnDown!.position.setValues(
-      left + (hudBtn + hudGap) * 2,
-      bottom - hudSmallBtn,
+    // P1-08-AK: the default layout (AKP-5 geometry, mirrored and lifted per
+    // Settings) unless the player saved their own and it fits this screen.
+    final rects = resolveHudRects(
+      touchLayout,
+      defaultHudRects(
+        viewW: vw,
+        viewH: viewHeight,
+        insets: ins,
+        scale: hudScale,
+        mirrored: hudMirrored,
+        lift: hudLift,
+      ),
+      viewW: vw,
+      viewH: viewHeight,
+      insets: ins,
     );
-
-    // Right diamond: jump biggest bottom-right, sword left of it; dash and
-    // apple centered above their columns (not edge-aligned — the alignment
-    // fix), so the diamond reads symmetric at any button-size mix.
-    final jumpX = right - hudJumpBtn;
-    final jumpY = bottom - hudJumpBtn;
-    final swordX = jumpX - hudBtn - hudGap;
-    final swordY = bottom - hudBtn;
-    _btnJump!.position.setValues(jumpX, jumpY);
-    _btnSword!.position.setValues(swordX, swordY);
-    _btnDash!.position.setValues(
-      swordX + (hudBtn - hudSmallBtn) / 2,
-      swordY - hudSmallBtn - hudGap,
-    );
-    _btnThrow!.position.setValues(
-      jumpX + (hudJumpBtn - hudSmallBtn) / 2,
-      jumpY - hudSmallBtn - hudGap,
-    );
-    // Spell (AKP-4d): caps the dash column, auto-hides without a charge.
-    _btnSpell!.position.setValues(
-      swordX + (hudBtn - hudSmallBtn) / 2,
-      swordY - (hudSmallBtn + hudGap) * 2,
-    );
-
-    if (hudMirrored) {
-      for (final b in <PositionComponent>[
-        _btnLeft!,
-        _btnRight!,
-        _btnDown!,
-        _btnJump!,
-        _btnSword!,
-        _btnDash!,
-        _btnThrow!,
-        _btnSpell!,
-      ]) {
-        b.position.x = vw - b.position.x - b.size.x;
-      }
-      final lx = _btnLeft!.position.x;
-      _btnLeft!.position.x = _btnRight!.position.x;
-      _btnRight!.position.x = lx;
+    for (final e in rects.entries) {
+      final b = hudButton(e.key);
+      b.position.setValues(e.value.left, e.value.top);
+      b.size.setValues(e.value.width, e.value.height);
     }
-
-    _btnPause!.position.setValues(
-      vw - hudPad - ins.right - hudSmallBtnBase,
-      top,
-    );
+    final stick = _joystick;
+    if (stick != null) {
+      final c = joystickCentre(
+        rects,
+        frame: hudFrame(vw, viewHeight, ins),
+        zoneRadius: stick.size.x / 2,
+      );
+      stick.position.setValues(c.dx, c.dy);
+    }
+    final pause = pauseRect(viewW: vw, insets: ins);
+    _btnPause!.position.setValues(pause.left, pause.top);
     _readout!.position.setValues(ins.left, ins.top);
   }
+
+  /// P1-08-AK: the HUD button for a movable control.
+  HudHoldButton hudButton(HudControl c) => switch (c) {
+    HudControl.left => _btnLeft!,
+    HudControl.right => _btnRight!,
+    HudControl.down => _btnDown!,
+    HudControl.dash => _btnDash!,
+    HudControl.sword => _btnSword!,
+    HudControl.jump => _btnJump!,
+    HudControl.throwApple => _btnThrow!,
+    HudControl.spell => _btnSpell!,
+  };
 
   Future<void> _buildHud() {
     _btnLeft = HudHoldButton(
@@ -624,11 +680,26 @@ class EmberGame extends FlameGame
       onReleased: () {},
     );
     _readout = HudReadout();
+    if (touchJoystick) {
+      _joystick = HudJoystick(
+        onChanged: (j) {
+          touchLeft = j.dirX < 0;
+          touchRight = j.dirX > 0;
+          touchDown = j.down;
+          touchAimY = j.aimY;
+        },
+      );
+    }
     _layoutHud();
     return camera.viewport.addAll([
-      _btnLeft!,
-      _btnRight!,
-      _btnDown!,
+      // P1-09-AK: the joystick stands in for the arrows and the chevron.
+      if (_joystick != null)
+        _joystick!
+      else ...[
+        _btnLeft!,
+        _btnRight!,
+        _btnDown!,
+      ],
       _btnThrow!,
       _btnSpell!,
       _btnDash!,
@@ -636,6 +707,7 @@ class EmberGame extends FlameGame
       _btnJump!,
       _btnPause!,
       _readout!,
+      TutorialPopup(), // P1-12-AK
       // Frame-time readout for device profiling; compiled out of normal
       // builds (--dart-define=PERF_OVERLAY=true to enable — docs/perf.md §2).
       if (const bool.fromEnvironment('PERF_OVERLAY'))
@@ -655,48 +727,28 @@ class EmberGame extends FlameGame
       ..addAll(keysPressed);
     if (event is KeyDownEvent) {
       final k = event.logicalKey;
-      if (k == LogicalKeyboardKey.space ||
-          k == LogicalKeyboardKey.keyW ||
-          k == LogicalKeyboardKey.arrowUp) {
-        _keyJumpEdge = true;
-      }
-      if (k == LogicalKeyboardKey.keyJ || k == LogicalKeyboardKey.keyX) {
-        _keyAttackEdge = true;
-      }
-      if (k == LogicalKeyboardKey.keyK || k == LogicalKeyboardKey.keyC) {
-        _keyThrowEdge = true;
-      }
-      // AKP-4d: spell cast on Q or M (session-level verb, one per run).
-      if (k == LogicalKeyboardKey.keyQ || k == LogicalKeyboardKey.keyM) {
-        _keySpellEdge = true;
-      }
-      // AKP-2a: dash/roll on Shift (the DOWN+JUMP chord still works too).
-      if (k == LogicalKeyboardKey.shiftLeft ||
-          k == LogicalKeyboardKey.shiftRight ||
-          k == LogicalKeyboardKey.keyL) {
-        _keyRollEdge = true;
-      }
-      if (k == LogicalKeyboardKey.escape) pauseGame();
+      // P1-04-AK: Up/W stay jump keys (keyboard_map.dart explains the
+      // overlap with the dash's up-aim).
+      // P1-11-AK: every verb reads the player's bindings (defaults: the
+      // keys listed in input_bindings.dart).
+      final b = keyBindings;
+      if (b.keyIs(KeyVerb.jump, k)) _keyJumpEdge = true;
+      if (b.keyIs(KeyVerb.attack, k)) _keyAttackEdge = true;
+      if (b.keyIs(KeyVerb.throwItem, k)) _keyThrowEdge = true;
+      // AKP-4d: spell cast (default Q or M; session-level verb, one per run).
+      if (b.keyIs(KeyVerb.spell, k)) _keySpellEdge = true;
+      // AKP-2a: dash/roll (default Shift; the DOWN+JUMP chord still works).
+      if (b.keyIs(KeyVerb.dash, k)) _keyRollEdge = true;
+      if (b.keyIs(KeyVerb.pause, k)) pauseGame();
     }
     return KeyEventResult.handled;
   }
 
-  bool get _keyLeft =>
-      _keys.contains(LogicalKeyboardKey.arrowLeft) ||
-      _keys.contains(LogicalKeyboardKey.keyA);
-  bool get _keyRight =>
-      _keys.contains(LogicalKeyboardKey.arrowRight) ||
-      _keys.contains(LogicalKeyboardKey.keyD);
-  bool get _keyDown =>
-      _keys.contains(LogicalKeyboardKey.arrowDown) ||
-      _keys.contains(LogicalKeyboardKey.keyS);
-  bool get _keyJumpHeld =>
-      _keys.contains(LogicalKeyboardKey.space) ||
-      _keys.contains(LogicalKeyboardKey.keyW) ||
-      _keys.contains(LogicalKeyboardKey.arrowUp);
-  bool get _keyThrowHeld =>
-      _keys.contains(LogicalKeyboardKey.keyK) ||
-      _keys.contains(LogicalKeyboardKey.keyC);
+  bool get _keyLeft => keyBindings.anyHeld(KeyVerb.left, _keys);
+  bool get _keyRight => keyBindings.anyHeld(KeyVerb.right, _keys);
+  bool get _keyDown => keyBindings.anyHeld(KeyVerb.down, _keys);
+  bool get _keyJumpHeld => keyBindings.anyHeld(KeyVerb.jump, _keys);
+  bool get _keyThrowHeld => keyBindings.anyHeld(KeyVerb.throwItem, _keys);
 
   /// AKP-4c: the arc preview draws only while the throw button is held with
   /// apples in the pouch and the player alive — an empty pouch has nothing
@@ -737,6 +789,9 @@ class EmberGame extends FlameGame
           (touchRight || _keyRight ? 1.0 : 0.0) -
           (touchLeft || _keyLeft ? 1.0 : 0.0)
       ..down = touchDown || _keyDown
+      // P1-04-AK: the keyboard aims the dash; P1-09-AK: so does the touch
+      // joystick (the arrows keep the flat dash).
+      ..aimY = (keyBindings.aimY(_keys) + touchAimY).clamp(-1.0, 1.0)
       ..jumpHeld = _touchJumpHeld || _keyJumpHeld
       ..jumpPressed = _touchJumpEdge || _keyJumpEdge
       ..attackPressed = _touchAttackEdge || _keyAttackEdge
@@ -747,6 +802,17 @@ class EmberGame extends FlameGame
     _touchAttackEdge = _keyAttackEdge = false;
     _touchThrowEdge = _keyThrowEdge = false;
     _touchRollEdge = _keyRollEdge = false;
+    // P1-06-AK: a gamepad adds to touch and keyboard (gamepad_map.dart).
+    // Nothing is read until the plugin has delivered an event.
+    final pad = GamepadInput.instance.core;
+    var padSpell = false;
+    if (pad.seen) {
+      final edges = pad.takeEdges();
+      pad.frame(edges).applyTo(_intent);
+      padSpell = edges.contains(PadVerb.spell);
+      if (edges.contains(PadVerb.pause)) pauseGame();
+    }
+    if (padSpell) session.castSpell();
     // AKP-4d: the spell is a session verb (touch button + Q/M), not part of
     // InputIntent — it never competes with movement buffering.
     if (_touchSpellEdge || _keySpellEdge) session.castSpell();
@@ -765,6 +831,11 @@ class EmberGame extends FlameGame
     }
     _handlePlayerEvents();
     _handleSessionEvents();
+    _updateCoach(clamped);
+    // P1-13-AK: wall dust while sliding down a wall.
+    if (_wallDust.tick(clamped, session.player.wallSliding)) {
+      world.addAll(wallDustFor(session.player));
+    }
     _followCamera(clamped);
 
     // Footsteps: cadence-gated, only while genuinely running on ground.
@@ -823,6 +894,7 @@ class EmberGame extends FlameGame
 
   void _handlePlayerEvents() {
     for (final e in session.takePlayerEvents()) {
+      _framePlayerEvents.add(e);
       switch (e) {
         case PlayerEvent.jumped:
           AudioService.instance?.playSfx('jump', volume: 0.55);
@@ -830,14 +902,26 @@ class EmberGame extends FlameGame
         case PlayerEvent.airJumped:
           AudioService.instance?.playSfx('double_jump', volume: 0.55);
           _playerComponent.triggerStretch();
+        case PlayerEvent.wallJumped:
+          // P1-05-AK: kick off a wall — jump sound, stretch, a puff at the
+          // wall behind the kick.
+          AudioService.instance?.playSfx('jump', volume: 0.55);
+          _playerComponent.triggerStretch();
+          world.add(
+            PuffFx(
+              Vector2(
+                session.player.body.centerX - session.player.facing * 7,
+                session.player.body.centerY + 4,
+              ),
+              radius: 4,
+              life: 0.2,
+            ),
+          );
         case PlayerEvent.landed:
           AudioService.instance?.playSfx('land', volume: 0.5);
           _playerComponent.triggerSquash(); // AKP-3a
-          world.add(
-            PuffFx(
-              Vector2(session.player.body.centerX, session.player.body.bottom),
-            ),
-          );
+          // P1-13-AK: landing dust spreads from both feet (budgeted).
+          world.addAll(landingDustFor(session.player));
         case PlayerEvent.landedHard:
           // Falls >= kHardLandTiles: a thud on top of the normal landing.
           // Charter (AKP-3e): shake marks impacts that MATTER - this stays
@@ -849,6 +933,7 @@ class EmberGame extends FlameGame
           // lock). landedHard always follows landed, so this replaces the
           // normal squash triggered one case above.
           _playerComponent.triggerHardSquash();
+          world.addAll(landingDustFor(session.player, hard: true));
         case PlayerEvent.hurt:
           AudioService.instance?.playSfx('player_hit');
           AudioService.instance?.duckMusic(); // C3: the mix reacts
@@ -858,25 +943,14 @@ class EmberGame extends FlameGame
           break; // handled via SessionEventKind.levelFailed
         case PlayerEvent.rolled:
           AudioService.instance?.playSfx('whoosh', volume: 0.5);
-          world.add(
-            PuffFx(
-              Vector2(session.player.body.centerX, session.player.body.bottom),
-              life: 0.22,
-            ),
-          );
+          // P1-01-AK: speed streak + heel poof, inside the particle budget.
+          world.addAll(dashFxFor(e, session.player));
         case PlayerEvent.airDashed:
           // AKP-2b: slightly sharper whoosh, puff trails BEHIND the dash at
-          // body height (there is no ground under an air dash).
+          // body height (there is no ground under an air dash). P1-01-AK
+          // adds the speed streak through the body.
           AudioService.instance?.playSfx('whoosh', volume: 0.65);
-          world.add(
-            PuffFx(
-              Vector2(
-                session.player.body.centerX - session.player.facing * 8,
-                session.player.body.centerY,
-              ),
-              life: 0.22,
-            ),
-          );
+          world.addAll(dashFxFor(e, session.player));
         case PlayerEvent.attacked:
           // AKP-4b: Skypiercer's lunge leaves a dash streak behind the
           // burst, same read as the air-dash trail.
@@ -900,6 +974,26 @@ class EmberGame extends FlameGame
           );
         case PlayerEvent.droppedThrough:
           break;
+        case PlayerEvent.sprung:
+          // P2-02-AK: a springy launch reads as a big takeoff stretch.
+          AudioService.instance?.playSfx('double_jump', volume: 0.7);
+          _playerComponent.triggerStretch();
+        case PlayerEvent.grabbedLadder:
+          // P2-01-AK: a soft wooden tap as the hands catch the rungs.
+          AudioService.instance?.playSfx('step1', volume: 0.45);
+        case PlayerEvent.slid:
+          // P1-07-AK: a soft whoosh and a heel puff where the slide began.
+          AudioService.instance?.playSfx('whoosh', volume: 0.4);
+          world.add(
+            PuffFx(
+              Vector2(
+                session.player.body.centerX - session.player.facing * 6,
+                session.player.body.bottom,
+              ),
+              radius: 4,
+              life: 0.2,
+            ),
+          );
       }
     }
   }
@@ -977,6 +1071,7 @@ class EmberGame extends FlameGame
             ),
           );
         case SessionEventKind.appleThrown:
+          _frameAppleThrown = true;
           AudioService.instance?.playSfx('whoosh', volume: 0.5);
         case SessionEventKind.appleBroke:
           world.add(
@@ -1036,6 +1131,15 @@ class EmberGame extends FlameGame
           world.add(
             PuffFx(at, color: const Color(0xCCE86A17), radius: 4, life: 0.25),
           );
+        case SessionEventKind.blockPushed:
+          // P2-03-AK: a wooden scrape and a puff of dust at the block's foot.
+          AudioService.instance?.playSfx('step2', volume: 0.5);
+          world.add(PuffFx(at, radius: 3, life: 0.25));
+        case SessionEventKind.springBounce:
+          // P2-02-AK: a puff on each side of the pad as it fires.
+          world.add(PuffFx(at + Vector2(-6, 6), radius: 3, life: 0.22));
+          world.add(PuffFx(at + Vector2(6, 6), radius: 3, life: 0.22));
+          Haptics.light();
         case SessionEventKind.checkpointLit:
           AudioService.instance?.playSfx('unlock', volume: 0.8);
           Haptics.light();
@@ -1051,6 +1155,39 @@ class EmberGame extends FlameGame
             PuffFx(at, color: const Color(0xCCE84A3D), radius: 10, life: 0.5),
           );
           world.add(RubbleFx(at, seed: 5, count: 10, power: 0.8));
+        case SessionEventKind.crumbleShake:
+          // P2-06-AK: grit trickles out as it starts to give.
+          world.add(PuffFx(at + Vector2(0, 8), radius: 2, life: 0.3));
+        case SessionEventKind.crumbleFall:
+          AudioService.instance?.playSfx('step2', volume: 0.6);
+          world.add(RubbleFx(at, seed: 3, count: 6, power: 0.5));
+        case SessionEventKind.crumbleBack:
+          world.add(PuffFx(at, radius: 3, life: 0.25));
+        case SessionEventKind.keyPickup:
+          // P2-07-AK: a bright chime and a sparkle where the key was.
+          AudioService.instance?.playSfx('unlock', volume: 0.7);
+          Haptics.light();
+          world.add(SparkleFx(at, color: const Color(0xFFF2C14E), life: 0.5));
+        case SessionEventKind.doorOpen:
+          AudioService.instance?.playSfx('unlock');
+          Haptics.light();
+          world.add(RubbleFx(at, seed: 7, count: 6, power: 0.4));
+          world.add(PuffFx(at, radius: 6, life: 0.35));
+        case SessionEventKind.leverPulled:
+          // P2-08-AK: a click and a puff at the lever.
+          AudioService.instance?.playSfx('step2', volume: 0.7);
+          Haptics.light();
+          world.add(PuffFx(at, radius: 3, life: 0.25));
+        case SessionEventKind.gateOpen:
+          AudioService.instance?.playSfx('unlock', volume: 0.8);
+          world.add(RubbleFx(at, seed: 9, count: 5, power: 0.4));
+        case SessionEventKind.portalWarp:
+          // P2-04-AK: a whoosh, a ring of sparks at the far door, and the
+          // camera follows at once so the player never loses themselves.
+          AudioService.instance?.playSfx('whoosh', volume: 0.7);
+          world.add(SparkleFx(at, color: const Color(0xFFF2C14E), life: 0.4));
+          _camSmoothX = at.x;
+          _camSmoothY = at.y;
         case SessionEventKind.respawned:
           // A life spent, not a run lost: quick puff at the campfire and a
           // camera snap so the player never wonders where they went.
@@ -1073,8 +1210,14 @@ class EmberGame extends FlameGame
 
   void _followCamera(double dt) {
     final p = session.player;
-    var targetX = p.body.centerX + kCameraLookAhead * p.facing;
-    var targetY = p.body.centerY - 12;
+    // P1-13-AK: lead toward motion (and down on a fast fall).
+    var targetX =
+        p.body.centerX +
+        cameraLeadX(vx: p.body.vx, facing: p.facing, runSpeed: p.runSpeed);
+    var targetY =
+        p.body.centerY -
+        12 +
+        cameraLeadY(vy: p.body.vy, maxFallSpeed: p.maxFallSpeed);
     // Boss arena framing: with the boss awake, frame player+boss together
     // (player never nearer than 48 px to an edge) instead of look-ahead, so
     // shockwaves and lobs are never thrown from off-screen.
@@ -1089,7 +1232,9 @@ class EmberGame extends FlameGame
     final peeking =
         _intent.down &&
         p.body.onGround &&
-        (p.state == PlayerState.idle || p.state == PlayerState.run);
+        (p.state == PlayerState.idle ||
+            p.state == PlayerState.run ||
+            p.state == PlayerState.duck); // P1-07-AK: Down ducks and peeks
     if (peeking) targetY += kCameraPeekDown;
 
     // Clamp to level bounds (center the axis when the level is smaller).

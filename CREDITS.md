@@ -20,6 +20,9 @@ images, or soundfonts used):
   Rising" (boss phase-2 intensity layer, 2026-09-02) uses the same kit.
 - **Treasure chest** animation, **campfire checkpoint**, **app icon**
   ("ember in the delve"): original pixel art.
+- **Level pieces** (ladders, springs, push blocks, portals, moving
+  platforms, crumbling platforms, keys and locked doors, levers and gates): original pixel art drawn by
+  `tool/build_level_pieces.py`.
 
 ## Third-party art (all CC0 1.0 — courtesy credits)
 

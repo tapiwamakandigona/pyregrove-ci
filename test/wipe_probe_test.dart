@@ -2,9 +2,11 @@
 // drifting (it was rebuilt from notes twice and the two bots disagreed).
 // Skipped in CI; run manually:
 //   flutter test --run-skipped --dart-define=LVL=w1_l5 test/wipe_probe_test.dart
+// Add --dart-define=STYLE=steady (or forgiving) to probe another style.
 //
 // Upgraded casual bot: held jumps 0.3s, double-jump on stall, 1.2s backtrack
 // after 4s pinned at one column, 0.5s attack cadence, 0.7s back-off on hit.
+// It never wall-jumps (P1-05-AK): see the stall press below.
 // 300s cap, seeds 7/13/42/99, per-column stall + hit attribution.
 //
 // Reading easy-mode numbers: the bot often takes MORE hits on easy than
@@ -21,6 +23,7 @@ import 'package:pyregrove/game/core_loadout.dart';
 import 'package:pyregrove/game/difficulty.dart';
 import 'package:pyregrove/game/input_intent.dart';
 import 'package:pyregrove/game/level/level_data.dart';
+import 'package:pyregrove/game/player/player_core.dart' show MoveStyle;
 import 'package:pyregrove/game/session.dart';
 import 'package:pyregrove/game/tuning.dart';
 
@@ -28,6 +31,8 @@ const dt = 1 / 60;
 const seeds = [7, 13, 42, 99];
 const target = String.fromEnvironment('LVL', defaultValue: 'w1_l5');
 const diffName = String.fromEnvironment('DIFF', defaultValue: 'medium');
+// P1-02-AK: movement style under test (classic | forgiving | steady).
+const styleName = String.fromEnvironment('STYLE', defaultValue: 'classic');
 
 LevelData load(String id) =>
     LevelData.parse(File('assets/levels/$id.txt').readAsStringSync());
@@ -35,7 +40,8 @@ LevelData load(String id) =>
 void main() {
   test('wipe probe $target', () {
     for (final seed in seeds) {
-      final s = LevelSession(load(target), Loadout.starter(),
+      final s = LevelSession(load(target),
+          Loadout.starter(style: MoveStyle.values.byName(styleName)),
           seed: seed,
           difficulty: Difficulty.values.firstWhere(
               (d) => d.name == diffName));
@@ -90,8 +96,17 @@ void main() {
           input.jumpHeld = true;
         }
         if (stall > 0.2) {
+          // P1-05-AK: the probe measures the levels, not the new wall jump.
+          // A press while sliding down a wall with the double jump spent did
+          // nothing before wall moves existed; now it is a wall jump, and the
+          // stall-mashing bot climbed walls by accident (w2_l2: up the vault
+          // hall's wall to the ceiling, never breaking its cracked wall). So
+          // the bot skips exactly those presses and plays as before.
+          final p = s.player;
+          final wallJumpOnly = p.wallSliding &&
+              p.airJumpsUsed >= kMaxAirJumps + p.extraAirJumps;
           input
-            ..jumpPressed = true
+            ..jumpPressed = !wallJumpOnly
             ..jumpHeld = true;
           jumpHold = jumpHold > 0 ? 0 : 0.3; // second press = double jump
           stall = 0;
@@ -113,7 +128,7 @@ void main() {
           .map((e) => 'col${e.key}:${e.value.toStringAsFixed(0)}s')
           .join(' ');
       // ignore: avoid_print
-      print('[$target $diffName seed=$seed] '
+      print('[$target $diffName $styleName seed=$seed] '
           '${s.completed ? "COMPLETED" : s.failed ? "WIPED" : "TIMEOUT"} '
           't=${t.toStringAsFixed(0)}s pct=$pct deaths=${s.deaths} '
           'hits=${s.hitsTaken} | stalls: $topStalls');

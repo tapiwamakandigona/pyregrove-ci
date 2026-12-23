@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
+import '../game/input_bindings.dart';
+import '../game/touch_layout.dart';
+
 class AudioSettings {
   double musicVolume;
   double sfxVolume;
@@ -38,6 +41,21 @@ class AudioSettings {
   /// of showing black bands at the sides. Off = the classic 16:9 framing.
   /// Applied at level start, like the control settings.
   bool fillScreen;
+
+  /// P1-08-AK: the player's own touch-button layout (Settings > Move and
+  /// resize buttons). Empty = the default layout, which keeps following
+  /// Control size, Swap control sides and Control height. Older builds
+  /// ignore the key, so the file stays readable both ways.
+  TouchLayout touchLayout;
+
+  /// P1-09-AK: an on-screen joystick instead of the arrows and the down
+  /// chevron; it also aims the dash in 8 directions. Applied at level start.
+  bool touchJoystick;
+
+  /// P1-11-AK: the player's keyboard and gamepad bindings (Pause ->
+  /// Controls). Saved only when they differ from the defaults; older
+  /// builds ignore the key.
+  InputBindings bindings;
   AudioSettings({
     this.musicVolume = 0.7,
     this.sfxVolume = 0.9,
@@ -49,7 +67,10 @@ class AudioSettings {
     this.mirrorControls = false,
     this.controlLift = 0.0,
     this.fillScreen = true,
-  });
+    this.touchLayout = TouchLayout.empty,
+    this.touchJoystick = false,
+    InputBindings? bindings,
+  }) : bindings = bindings ?? InputBindings.defaults();
 
   double get effectiveMusic => musicMuted ? 0.0 : musicVolume;
   double get effectiveSfx => sfxMuted ? 0.0 : sfxVolume;
@@ -65,6 +86,9 @@ class AudioSettings {
     'mirrorControls': mirrorControls,
     'controlLift': controlLift,
     'fillScreen': fillScreen,
+    'touchLayout': touchLayout.toJson(),
+    'touchJoystick': touchJoystick,
+    if (!bindings.isDefault) 'bindings': bindings.toJson(),
   };
 
   // Volumes clamped on load: an out-of-range value in a hand-edited or
@@ -90,6 +114,9 @@ class AudioSettings {
       controlLiftMax,
     ),
     fillScreen: j['fillScreen'] as bool? ?? true,
+    touchLayout: TouchLayout.fromJson(j['touchLayout']),
+    touchJoystick: j['touchJoystick'] as bool? ?? false,
+    bindings: InputBindings.fromJson(j['bindings']),
   );
 }
 

@@ -1,0 +1,6 @@
+meta: name=Key Door Choice Fixture
+meta: par_s=60
+################
+#...Y.....Y..k.#
+#...Y.P.k.Y...E#
+################

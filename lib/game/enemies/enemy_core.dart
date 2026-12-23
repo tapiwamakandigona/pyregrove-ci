@@ -190,6 +190,9 @@ class ThornlingCore extends EnemyCore {
       final walkable =
           below == TileKind.solid ||
           below == TileKind.crackedWall ||
+          below == TileKind.pushBlock ||
+          below == TileKind.door ||
+          below == TileKind.gate ||
           below == TileKind.platform;
       if (!walkable) facing = -facing;
     }
@@ -478,6 +481,9 @@ class RotshieldCore extends EnemyCore {
       final walkable =
           below == TileKind.solid ||
           below == TileKind.crackedWall ||
+          below == TileKind.pushBlock ||
+          below == TileKind.door ||
+          below == TileKind.gate ||
           below == TileKind.platform;
       if (!walkable) facing = -facing;
     }

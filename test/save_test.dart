@@ -108,7 +108,12 @@ void main() {
     test('bonus level (Ember Hollow): gated on the Grove Golem, outside the '
         'campaign order, never a Next-level target or prerequisite', () {
       final s = SaveData();
-      expect(kBonusLevels.map((e) => e.id), ['w1_bonus', 'w2_bonus']);
+      expect(kBonusLevels.map((e) => e.id), [
+        'w1_bonus',
+        'w2_bonus',
+        'w1_canopy',
+        'w2_foundry',
+      ]);
       expect(kBonusLevels.every((e) => e.isBonus), isTrue);
       expect(
         isLevelUnlocked(s, 0, world: kBonusLevels),
@@ -137,7 +142,9 @@ void main() {
       );
       s.recordFor('w2_boss').finished = true;
       expect(isLevelUnlocked(s, 1, world: kBonusLevels), isTrue);
-      expect(isLevelUnlocked(s, 2, world: kBonusLevels), isFalse);
+      expect(isLevelUnlocked(s, 2, world: kBonusLevels), isTrue);
+      expect(isLevelUnlocked(s, 3, world: kBonusLevels), isTrue);
+      expect(isLevelUnlocked(s, 4, world: kBonusLevels), isFalse);
       // Side content stays out of the campaign spine.
       expect(kCampaignOrder.any((e) => e.id == 'w1_bonus'), isFalse);
       expect(kAllLevels.any((e) => e.id == 'w1_bonus'), isTrue);

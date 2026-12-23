@@ -60,6 +60,72 @@ const groveCatalog = <String, List<String>>{
   'Language': ['Langue', 'Idioma', 'Idioma'],
   'System': ['Système', 'Sistema', 'Sistema'],
   'Close': ['Fermer', 'Cerrar', 'Fechar'],
+  // P1-08-AK: the touch-button layout editor.
+  'Move and resize buttons': [
+    'Déplacer et redimensionner les boutons',
+    'Mover y cambiar el tamaño de los botones',
+    'Mover e redimensionar os botões',
+  ],
+  'Put each touch button where your thumbs rest; applies at the next level': [
+    'Placez chaque bouton sous vos pouces ; appliqué au prochain niveau',
+    'Coloca cada botón bajo tus pulgares; se aplica en el siguiente nivel',
+    'Coloque cada botão sob seus polegares; vale a partir do próximo nível',
+  ],
+  'Drag a button to move it. Tap one, then use - and + to resize it.': [
+    'Faites glisser un bouton pour le déplacer. Touchez-en un, puis - et + pour le redimensionner.',
+    'Arrastra un botón para moverlo. Toca uno y usa - y + para cambiar su tamaño.',
+    'Arraste um botão para movê-lo. Toque em um e use - e + para redimensioná-lo.',
+  ],
+  'Reset': ['Réinitialiser', 'Restablecer', 'Redefinir'],
+  // P1-12-AK: inline tutorial popups (lib/game/tutorial_core.dart).
+  'Hold LEFT or RIGHT to run': [
+    'Maintenez GAUCHE ou DROITE pour courir',
+    'Mantén IZQUIERDA o DERECHA para correr',
+    'Segure ESQUERDA ou DIREITA para correr',
+  ],
+  'Tap JUMP to jump': [
+    'Touchez SAUT pour sauter',
+    'Toca SALTAR para saltar',
+    'Toque em PULAR para pular',
+  ],
+  'Tap JUMP again in the air to jump higher': [
+    'Touchez SAUT encore en l\'air pour monter plus haut',
+    'Toca SALTAR otra vez en el aire para subir más',
+    'Toque em PULAR de novo no ar para subir mais',
+  ],
+  'Slide down a wall, then tap JUMP to kick off and climb': [
+    'Glissez le long d\'un mur, puis touchez SAUT pour rebondir et grimper',
+    'Deslízate por una pared y toca SALTO para impulsarte y trepar',
+    'Deslize por uma parede e toque em PULO para se impulsionar e escalar',
+  ],
+  'Tap DOWN while running to slide under': [
+    'Touchez BAS en courant pour glisser dessous',
+    'Toca ABAJO mientras corres para deslizarte por debajo',
+    'Toque em BAIXO enquanto corre para deslizar por baixo',
+  ],
+  'Tap SWORD to swing': [
+    'Touchez ÉPÉE pour frapper',
+    'Toca ESPADA para golpear',
+    'Toque em ESPADA para atacar',
+  ],
+  'Tap DASH for a quick burst - hold a direction to aim it': [
+    'Touchez ESQUIVE pour un élan rapide - maintenez une direction pour viser',
+    'Toca ESQUIVAR para un impulso rápido - mantén una dirección para apuntar',
+    'Toque em ESQUIVAR para um impulso rápido - segure uma direção para mirar',
+  ],
+  'Tap the APPLE to throw one': [
+    'Touchez la POMME pour en lancer une',
+    'Toca la MANZANA para lanzar una',
+    'Toque na MAÇÃ para lançar uma',
+  ],
+  // P1-09-AK: the touch joystick.
+  'Joystick': ['Joystick', 'Joystick', 'Joystick'],
+  'A thumb stick instead of the arrows; it also aims the dash in 8 directions. Applies at the next level': [
+    'Un stick au lieu des flèches ; il oriente aussi l\'esquive dans 8 directions. Appliqué au prochain niveau',
+    'Un stick en lugar de las flechas; también apunta el esquive en 8 direcciones. Se aplica en el siguiente nivel',
+    'Um direcional no lugar das setas; ele também mira a esquiva em 8 direções. Vale a partir do próximo nível',
+  ],
+  'Done': ['Terminé', 'Listo', 'Concluir'],
   'Menus, main controls and Forest Edge lessons are translated. Item descriptions, later stories, legal notices and some summaries remain in English.': [
     'Les menus, les commandes principales et les leçons de la Lisière sont traduits. Les objets, les histoires suivantes, les mentions légales et certains résumés restent en anglais.',
     'Los menús, los controles principales y las lecciones de Linde del Bosque están traducidos. Los objetos, las historias posteriores, los avisos legales y algunos resúmenes siguen en inglés.',
@@ -88,6 +154,18 @@ const groveCatalog = <String, List<String>>{
     'Un toucher donne un saut complet, le double saut est plus simple et la chute plus douce. Désactivez pour les commandes classiques à maintenir. Au prochain niveau.',
     'Un toque da un salto completo, el doble salto es más fácil y la caída más suave. Desactiva para los controles clásicos de mantener pulsado. En el próximo nivel.',
     'Um toque dá um salto completo, o salto duplo fica mais fácil e a queda mais suave. Desative para os controles clássicos de segurar. No próximo nível.',
+  ],
+  'Forgiving': ['Assisté', 'Asistido', 'Assistido'],
+  'Steady': ['Stable', 'Estable', 'Estável'],
+  'Steady: every jump the same height, a slower fall, longer ledge grace and a short, fast dash.': [
+    'Stable : chaque saut à la même hauteur, une chute plus lente, plus de marge au bord et une ruée courte et rapide.',
+    'Estable: cada salto a la misma altura, una caída más lenta, más margen en los bordes y un impulso corto y rápido.',
+    'Estável: todo salto na mesma altura, queda mais lenta, mais margem nas bordas e uma investida curta e rápida.',
+  ],
+  'Forgiving: an early second tap waits for the top of the jump.': [
+    'Assisté : un second toucher trop tôt attend le sommet du saut.',
+    'Asistido: un segundo toque temprano espera a la cima del salto.',
+    'Assistido: um segundo toque cedo espera o topo do salto.',
   ],
   'Music': ['Musique', 'Música', 'Música'],
   'Sound effects': ['Effets sonores', 'Efectos de sonido', 'Efeitos sonoros'],

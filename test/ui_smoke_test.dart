@@ -52,30 +52,24 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     await tester.pumpWidget(const MaterialApp(home: LevelSelectScreen()));
     await tester.pumpAndSettle();
-    // 5 locked in W1 + all 6 locked in the gated W2 section + 2 bonus.
-    expect(find.byIcon(Icons.lock), findsNWidgets(13));
+    // 5 locked in W1 + all 6 locked in the gated W2 section + 4 bonus.
+    expect(find.byIcon(Icons.lock), findsNWidgets(15));
     expect(find.text('Ember Hollow'), findsOneWidget);
-    expect(
-      find.text('Defeat the Grove Golem to open the hollow'),
-      findsOneWidget,
-    );
+    expect(find.text('Defeat Grove Golem to unlock'), findsNWidgets(2));
     AppState.save.recordFor('w1_l1').finished = true;
     await tester.pumpWidget(const MaterialApp(home: LevelSelectScreen()));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.lock), findsNWidgets(12));
+    expect(find.byIcon(Icons.lock), findsNWidgets(14));
     // Golem down: World 2's first level and the bonus open together.
     AppState.save.recordFor('w1_boss').finished = true;
     await tester.pumpWidget(const MaterialApp(home: LevelSelectScreen()));
     await tester.pumpAndSettle();
     expect(
       find.byIcon(Icons.star),
-      findsOneWidget,
-      reason: 'one bonus badge: Slag Cellar still waits for the Kiln Golem',
+      findsNWidgets(2),
+      reason: 'two forest bonuses open; the cave bonuses still wait',
     );
     expect(find.text('BONUS — THE GROVE\'S PURSE'), findsOneWidget);
-    expect(
-      find.text('Defeat the Kiln Golem to open the cellar'),
-      findsOneWidget,
-    );
+    expect(find.text('Defeat Kiln Golem to unlock'), findsNWidgets(2));
   });
 }

@@ -5,6 +5,7 @@
 import '../core/save.dart';
 import '../meta/catalog.dart';
 import '../meta/progress_state.dart' as progress;
+import 'player/player_core.dart' show MoveStyle;
 
 class Loadout {
   final Weapon weapon;
@@ -14,7 +15,10 @@ class Loadout {
   final int appleCapacity;
   final bool coinMagnet;
   final String skinId;
-  final bool forgivingJumps;
+  final MoveStyle style;
+
+  /// Any assisted style (anything but Classic).
+  bool get forgivingJumps => style != MoveStyle.classic;
   final Spell? spell; // AKP-4d: equipped spell, one cast per run (null = none)
 
   const Loadout({
@@ -25,9 +29,11 @@ class Loadout {
     required this.appleCapacity,
     required this.coinMagnet,
     required this.skinId,
-    this.forgivingJumps = false,
+    bool forgivingJumps = false,
+    MoveStyle? style,
     this.spell,
-  });
+  }) : style =
+           style ?? (forgivingJumps ? MoveStyle.forgiving : MoveStyle.classic);
 
   bool get wallBreaker => weapon.special == WeaponSpecial.wallBreaker;
   bool get burnOnHit => weapon.special == WeaponSpecial.burn;
@@ -42,7 +48,7 @@ class Loadout {
       appleCapacity: progress.appleCapacity(save),
       coinMagnet: save.ownedAbilities.contains('coin_magnet'),
       skinId: save.equippedSkin,
-      forgivingJumps: save.forgivingJumps,
+      style: MoveStyle.values.byName(save.moveStyle),
       spell:
           save.equippedSpell.isNotEmpty &&
               save.ownedSpells.contains(save.equippedSpell)
@@ -52,15 +58,19 @@ class Loadout {
   }
 
   /// Bare starter loadout for tests.
-  factory Loadout.starter({Weapon? weapon, bool forgivingJumps = false}) =>
-      Loadout(
-        weapon: weapon ?? weaponById('squire_blade'),
-        maxHearts: 3,
-        meleePower: 1.0,
-        extraAirJumps: 0,
-        appleCapacity: 10,
-        coinMagnet: false,
-        skinId: 'red',
-        forgivingJumps: forgivingJumps,
-      );
+  factory Loadout.starter({
+    Weapon? weapon,
+    bool forgivingJumps = false,
+    MoveStyle? style,
+  }) => Loadout(
+    weapon: weapon ?? weaponById('squire_blade'),
+    maxHearts: 3,
+    meleePower: 1.0,
+    extraAirJumps: 0,
+    appleCapacity: 10,
+    coinMagnet: false,
+    skinId: 'red',
+    forgivingJumps: forgivingJumps,
+    style: style,
+  );
 }

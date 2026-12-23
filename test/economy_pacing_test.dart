@@ -103,7 +103,7 @@ void main() {
       'W1 avg total ${_sumAvg(world1)}  W2 avg total ${_sumAvg(world2)}  '
       'bonus ${_sumAvg(bonus)}  feathers/playthrough ${_sumFeathers(all)}',
     );
-    expect(all.length, 14);
+    expect(all.length, 16);
   });
 
   test('a full-clear of World 1 (pre-boss) affords the cheapest coin item', () {

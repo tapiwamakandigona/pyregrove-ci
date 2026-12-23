@@ -56,6 +56,14 @@ const List<String> kWarmupSharedImages = [
   'props/campfire_out.png',
   'props/door.png',
   'props/door_open.png',
+  'props/ladder.png', // P2-01-AK
+  'props/spring.png', // P2-02-AK
+  'props/push_block.png', // P2-03-AK
+  'props/crumble.png', // P2-06-AK
+  'props/key.png', // P2-07-AK
+  'props/locked_door.png', // P2-07-AK
+  'props/portal.png', // P2-04-AK
+  'props/mover.png', // P2-05-AK
   'props/platform.png',
   'props/rock.png',
   'props/shrooms.png',

@@ -12,6 +12,7 @@ import '../core/save.dart';
 import '../l10n/language.dart';
 import '../telemetry/telemetry_service.dart';
 import 'app_state.dart';
+import 'controls_layout_screen.dart';
 import 'credits_screen.dart';
 import 'more_games.dart';
 
@@ -23,6 +24,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  /// The assisted style the switch returns to after Classic (P1-02-AK).
+  String _lastAssistStyle = 'forgiving';
+
   @override
   Widget build(BuildContext context) {
     final audio = AudioService.instance;
@@ -120,10 +124,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
             activeThumbColor: const Color(0xFFE8A33D),
             value: AppState.save.forgivingJumps,
             onChanged: (value) {
-              setState(() => AppState.save.forgivingJumps = value);
+              setState(() {
+                if (!value && AppState.save.moveStyle != 'classic') {
+                  _lastAssistStyle = AppState.save.moveStyle;
+                }
+                AppState.save.moveStyle = value ? _lastAssistStyle : 'classic';
+              });
               unawaited(AppState.persist());
             },
           ),
+          // P1-02-AK: which assisted feel. Classic is the switch above off.
+          if (AppState.save.forgivingJumps) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: SegmentedButton<String>(
+                key: const Key('move-style'),
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  foregroundColor: Colors.white54,
+                  selectedForegroundColor: Colors.black,
+                  selectedBackgroundColor: const Color(0xFFE8A33D),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  textStyle: const TextStyle(fontSize: 13),
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: 'forgiving',
+                    label: GroveText('Forgiving'),
+                  ),
+                  ButtonSegment(value: 'steady', label: GroveText('Steady')),
+                ],
+                selected: {AppState.save.moveStyle},
+                onSelectionChanged: (sel) {
+                  setState(() => AppState.save.moveStyle = sel.first);
+                  AudioService.instance?.playSfx('ui_tap');
+                  unawaited(AppState.persist());
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 16, top: 2, bottom: 8),
+              child: GroveText(
+                AppState.save.moveStyle == 'steady'
+                    ? 'Steady: every jump the same height, a slower fall, '
+                          'longer ledge grace and a short, fast dash.'
+                    : 'Forgiving: an early second tap waits for the top of '
+                          'the jump.',
+                style: const TextStyle(color: Colors.white38, fontSize: 12),
+              ),
+            ),
+          ],
           if (settings != null) ...[
             _SliderTile(
               label: 'Music',
@@ -272,6 +325,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   unawaited(SettingsStore.save(settings));
                 },
               ),
+            ),
+            // P1-09-AK: joystick instead of the arrows.
+            SwitchListTile(
+              key: const Key('touch-joystick'),
+              title: const GroveText(
+                'Joystick',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const GroveText(
+                'A thumb stick instead of the arrows; it also aims the dash '
+                'in 8 directions. Applies at the next level',
+                style: TextStyle(color: Colors.white38, fontSize: 12),
+              ),
+              activeThumbColor: const Color(0xFFE8A33D),
+              value: settings.touchJoystick,
+              onChanged: (v) {
+                setState(() => settings.touchJoystick = v);
+                AudioService.instance?.playSfx('ui_tap');
+                unawaited(SettingsStore.save(settings));
+              },
+            ),
+            // P1-08-AK: free placement and size for every touch button.
+            ListTile(
+              key: const Key('open-controls-layout'),
+              title: const GroveText(
+                'Move and resize buttons',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const GroveText(
+                'Put each touch button where your thumbs rest; applies at '
+                'the next level',
+                style: TextStyle(color: Colors.white38, fontSize: 12),
+              ),
+              trailing: const Icon(Icons.open_with, color: Colors.white54),
+              onTap: () {
+                AudioService.instance?.playSfx('ui_tap');
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ControlsLayoutScreen(),
+                  ),
+                );
+              },
             ),
           ] else
             const ListTile(

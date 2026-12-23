@@ -9,13 +9,15 @@ import '../audio/audio_service.dart';
 import '../meta/economy.dart';
 import '../meta/progress_state.dart';
 import 'app_state.dart';
+import 'familiars.dart';
 import 'game_screen.dart';
 import 'shop_screen.dart';
 
 const _gold = Color(0xFFE8A33D);
 
 class LevelSelectScreen extends StatefulWidget {
-  const LevelSelectScreen({super.key});
+  final bool trails;
+  const LevelSelectScreen({super.key, this.trails = false});
 
   @override
   State<LevelSelectScreen> createState() => _LevelSelectScreenState();
@@ -25,6 +27,48 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
   @override
   Widget build(BuildContext context) {
     final save = AppState.save;
+    if (widget.trails) {
+      return DefaultTabController(
+        length: kTrails.length,
+        child: Scaffold(
+          backgroundColor: const Color(0xff141420),
+          appBar: AppBar(
+            title: const Text('Wild Trails'),
+            actions: const [FamiliarButton()],
+            bottom: TabBar(
+              isScrollable: true,
+              tabs: [
+                for (final trail in kTrails)
+                  Tab(
+                    child: Text(
+                      trail.name,
+                      style: TextStyle(color: Color(trail.color)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              for (final trail in kTrails)
+                ListView(
+                  key: PageStorageKey(trail.name),
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    _worldHeader(switch (trail.name) {
+                      'Honeyrise' => 'Ride springs to earn Pip’s friend Buzz',
+                      'Moonfen' => 'Find portal shortcuts to earn Luna',
+                      'Frostglass' => 'Ride the lifts for high treasures',
+                      _ => 'Collect keys for the upper vaults',
+                    }, world: trail.stages),
+                    ..._worldCards(trail.stages),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF141420),
       appBar: AppBar(
@@ -67,6 +111,29 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
           ListView(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             children: [
+              Card(
+                color: const Color(0xff28243f),
+                child: ListTile(
+                  leading: const Icon(Icons.explore, color: _gold),
+                  title: const Text(
+                    'Wild Trails    /    24 stages',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: _gold),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const LevelSelectScreen(trails: true),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
               _worldHeader('WORLD 1 — THE PYREGROVE', world: kWorld1),
               ..._worldCards(kWorld1),
               const SizedBox(height: 16),
@@ -186,7 +253,11 @@ class _LevelCard extends StatelessWidget {
   /// Backdrop strip per world: forest (w1), cave (w2), sunny (bonus).
   String get _thumb {
     if (entry.isBonus) return 'assets/images/bg/sunny_back.png';
-    if (entry.id.startsWith('w2')) return 'assets/images/bg/cave_middle.png';
+    if (entry.id.startsWith('w2') ||
+        entry.id.startsWith('trail_3') ||
+        entry.id.startsWith('trail_4')) {
+      return 'assets/images/bg/cave_middle.png';
+    }
     return 'assets/images/bg/forest_middle.png';
   }
 
@@ -329,9 +400,7 @@ class _LevelCard extends StatelessWidget {
                           ? (boss
                                 ? 'Finish all five levels to face the Golem'
                                 : entry.isBonus
-                                ? (entry.id == 'w2_bonus'
-                                      ? 'Defeat the Kiln Golem to open the cellar'
-                                      : 'Defeat the Grove Golem to open the hollow')
+                                ? bonusUnlockHint(entry.id)
                                 : 'Locked')
                           : rec == null
                           ? (boss ? 'The Golem waits' : 'Not cleared')

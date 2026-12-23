@@ -43,8 +43,15 @@ void main() {
     final files = await _bundledPngs();
     // Count pin: 179 bundled PNGs as of alpha.21. If this drifts, update it
     // deliberately — a silent drop means an asset went missing from the set
-    // this gate protects.
-    expect(files.length, 179,
+    // this gate protects. P2-01-AK: +1 (props/ladder.png) = 180.
+    // P2-02-AK: +1 (props/spring.png) = 181.
+    // P2-03-AK: +1 (props/push_block.png) = 182.
+    // P2-04-AK: +1 (props/portal.png) = 183.
+    // P2-05-AK: +1 (props/mover.png) = 184.
+    // P2-06-AK: +1 (props/crumble.png) = 185.
+    // P2-07-AK: +2 (props/key.png, props/locked_door.png) = 187.
+    // P2-08-AK: +2 (props/gate.png, props/lever.png) = 189.
+    expect(files.length, 189,
         reason: 'bundled PNG count changed — update pin deliberately');
 
     final failures = <String>[];

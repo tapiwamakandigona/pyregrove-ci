@@ -17,7 +17,8 @@ import 'enemies/boss_core.dart';
 import 'enemies/enemy_core.dart';
 import 'input_intent.dart';
 import 'level/level_data.dart';
-import 'physics.dart' show TileQuery, touchesHazard;
+import 'physics.dart'
+    show FloorBox, TileQuery, integrate, onFloorBox, touchesHazard;
 import 'player/player_core.dart';
 import 'swing_weight.dart';
 import 'tuning.dart';
@@ -50,6 +51,16 @@ enum SessionEventKind {
   levelComplete,
   levelFailed,
   spellCast, // AKP-4d: data x,y = player centre; one cast per run
+  springBounce, // P2-02-AK: data x,y = spring top centre
+  blockPushed, // P2-03-AK: data x,y = block foot centre
+  portalWarp, // P2-04-AK: data x,y = arrival doorway centre
+  crumbleShake, // P2-06-AK: data x,y = tile centre; it starts to shake
+  crumbleFall, // P2-06-AK: data x,y = tile centre; it gives way
+  crumbleBack, // P2-06-AK: data x,y = tile centre; it is whole again
+  keyPickup, // P2-07-AK: data x,y = key centre
+  doorOpen, // P2-07-AK: data x,y = door centre; one held key spent
+  leverPulled, // P2-08-AK: data x,y = lever centre
+  gateOpen, // P2-08-AK: data x,y = gate centre
 }
 
 class SessionEvent {
@@ -108,6 +119,175 @@ class CheckpointEntity {
   final double x, y; // centre px
   bool lit = false;
   CheckpointEntity(this.x, this.y);
+}
+
+/// P2-02-AK: a spring (bounce pad) standing on the floor of tile (tx, ty).
+class SpringEntity {
+  final int tx, ty;
+
+  /// Seconds left of the coil animation after a bounce (render only).
+  double squash = 0;
+  SpringEntity(this.tx, this.ty);
+
+  double get left => tx * kTileSize;
+  double get bottom => (ty + 1) * kTileSize;
+
+  /// The pad's top surface at rest (the sprite is 9 px tall).
+  double get top => bottom - 9;
+}
+
+/// P2-02-AK: launch speed for a spring rise of [tiles] tiles (v = sqrt 2gh).
+double springLaunchSpeed(double tiles) =>
+    math.sqrt(2 * kGravity * tiles * kTileSize);
+
+/// P2-03-AK: a push block. Its grid cell (tx, ty) is a solid
+/// TileKind.pushBlock tile; (ox, oy) is the sprite's lag behind that cell
+/// while it slides or drops (px, easing to 0).
+class PushBlock {
+  int tx, ty;
+  final int homeX, homeY;
+  double ox = 0, oy = 0;
+  bool gone = false; // fell out of the map
+  PushBlock(this.tx, this.ty) : homeX = tx, homeY = ty;
+
+  bool get moving => ox != 0 || oy != 0;
+
+  /// Sprite top-left (px).
+  double get x => tx * kTileSize + ox;
+  double get y => ty * kTileSize + oy;
+}
+
+/// P2-04-AK: one end of a portal pair: a doorway two tiles tall whose base
+/// cell is (tx, ty).
+class PortalEntity {
+  final int pair, tx, ty;
+  late final PortalEntity partner;
+  double flash = 0; // render: seconds left of the warp flash
+  PortalEntity(this.pair, this.tx, this.ty);
+
+  double get left => tx * kTileSize;
+  double get top => (ty - 1) * kTileSize;
+  double get bottom => (ty + 1) * kTileSize;
+  double get centerX => left + kTileSize / 2;
+
+  bool containsPoint(double x, double y) =>
+      x >= left && x < left + kTileSize && y >= top && y < bottom;
+}
+
+/// P2-05-AK: a moving platform riding its path out and back. [box] is
+/// the one-way floor physics lands bodies on; (vx, vy) is the last step's
+/// velocity (px/s).
+class MovingPlatform {
+  final MoverSpec spec;
+  final FloorBox box;
+  final List<(double, double)> _points; // waypoints, px from the start
+  late final double length; // px along the path, one way
+  double t = 0; // px travelled in the current out-and-back cycle
+  double vx = 0, vy = 0;
+
+  MovingPlatform(this.spec)
+      : box = FloorBox(
+          spec.x * kTileSize,
+          spec.y * kTileSize,
+          spec.w * kTileSize,
+        ),
+        _points = [(0, 0)] {
+    var x = 0.0, y = 0.0, len = 0.0;
+    for (final (dx, dy) in spec.legs) {
+      x += dx * kTileSize;
+      y += dy * kTileSize;
+      len += (dx.abs() + dy.abs()) * kTileSize;
+      _points.add((x, y));
+    }
+    length = len;
+  }
+
+  /// Offset from the start after [d] px along the path (one way).
+  (double, double) offsetAt(double d) {
+    var left = d;
+    for (var i = 1; i < _points.length; i++) {
+      final (ax, ay) = _points[i - 1];
+      final (bx, by) = _points[i];
+      final seg = (bx - ax).abs() + (by - ay).abs();
+      if (left <= seg) {
+        final k = seg == 0 ? 0.0 : left / seg;
+        return (ax + (bx - ax) * k, ay + (by - ay) * k);
+      }
+      left -= seg;
+    }
+    return _points.last;
+  }
+
+  /// Move along the ride by [dt]; returns the step (dx, dy) in px.
+  (double, double) advance(double dt) {
+    final ox = box.x, oy = box.y;
+    t = (t + spec.speed * dt) % (2 * length);
+    final d = t <= length ? t : 2 * length - t;
+    final (px, py) = offsetAt(d);
+    box.x = spec.x * kTileSize + px;
+    box.y = spec.y * kTileSize + py;
+    final dx = box.x - ox, dy = box.y - oy;
+    vx = dt > 0 ? dx / dt : 0;
+    vy = dt > 0 ? dy / dt : 0;
+    return (dx, dy);
+  }
+}
+
+/// P2-06-AK: the life of a crumbling platform tile.
+enum CrumbleState { whole, shaking, fallen }
+
+/// P2-06-AK: a crumbling platform at grid cell (tx, ty). While whole or
+/// shaking the cell is a TileKind.crumble one-way floor; once fallen it is
+/// empty. [timer] counts down the current state (shake left, or time until
+/// it comes back); [age] counts up from the state's start (render).
+class CrumbleTile {
+  final int tx, ty;
+  CrumbleState state = CrumbleState.whole;
+  double timer = 0;
+  double age = 0;
+  CrumbleTile(this.tx, this.ty);
+
+  double get centerX => tx * kTileSize + kTileSize / 2;
+  double get centerY => ty * kTileSize + kTileSize / 2;
+}
+
+/// P2-07-AK: a locked door, one vertical run of TileKind.door cells in
+/// column [tx] from row [top] to [bottom]. Shut, the cells are solid; a
+/// held key opens the whole run at once and the cells become empty.
+class DoorEntity {
+  final int tx, top, bottom;
+  bool open = false;
+  double age = 0; // since it opened (render)
+  DoorEntity(this.tx, this.top, this.bottom);
+
+  double get centerX => tx * kTileSize + kTileSize / 2;
+  double get centerY => (top + bottom + 1) * kTileSize / 2;
+}
+
+/// P2-08-AK: a gate, one vertical run of TileKind.gate cells in column
+/// [tx] from row [top] to [bottom]. Shut, the cells are solid; pulling its
+/// lever opens the whole run for the rest of the run (cells become empty).
+class GateEntity {
+  final int tx, top, bottom;
+  bool open = false;
+  double age = 0; // since it opened (render)
+  GateEntity(this.tx, this.top, this.bottom);
+
+  double get centerX => tx * kTileSize + kTileSize / 2;
+  double get centerY => (top + bottom + 1) * kTileSize / 2;
+}
+
+/// P2-08-AK: a lever in cell ([tx], [ty]) driving [gate]. The player
+/// touching its cell pulls it; a pulled lever stays pulled (repeated or
+/// held contact does nothing more) and never shuts its gate again.
+class LeverEntity {
+  final int tx, ty;
+  final GateEntity gate;
+  bool pulled = false;
+  LeverEntity(this.tx, this.ty, this.gate);
+
+  double get centerX => tx * kTileSize + kTileSize / 2;
+  double get centerY => ty * kTileSize + kTileSize / 2;
 }
 
 class SignEntity {
@@ -189,6 +369,19 @@ class LevelSession {
   final List<ChestEntity> chests = [];
   final List<CheckpointEntity> checkpoints = [];
   final List<SignEntity> signs = [];
+  final List<SpringEntity> springs = []; // P2-02-AK
+  final List<PushBlock> blocks = []; // P2-03-AK
+  final List<PortalEntity> portals = []; // P2-04-AK
+  final List<MovingPlatform> movers = []; // P2-05-AK
+  final List<CrumbleTile> crumbles = []; // P2-06-AK
+  final List<DoorEntity> doors = []; // P2-07-AK
+  final List<GateEntity> gates = []; // P2-08-AK, reading order
+  final List<LeverEntity> levers = []; // P2-08-AK, lever i drives gates[i]
+  MovingPlatform? riding; // P2-05-AK: the platform the player stands on
+  PortalEntity? _portalClosed; // the end just arrived at, until left
+  double _pushTime = 0; // P2-03-AK: how long the player has leaned in
+  int _pushDir = 0;
+  PushBlock? _pushed; // the block last pushed (followed while it slides)
   final List<AppleProjectile> _applePool = List.generate(
     kMaxPooledProjectiles,
     (_) => AppleProjectile(),
@@ -217,11 +410,16 @@ class LevelSession {
   double respawnX = 0, respawnY = 0;
   int coinsCollected = 0;
   int applesHeld = 0;
+
+  /// P2-07-AK: keys picked up and not yet spent on a door (this run only;
+  /// never saved).
+  int keysHeld = 0;
   int feathersCollected = 0;
   int hitsTaken = 0;
   int kills = 0;
   int secretsFound = 0;
   double hitPause = 0;
+  int _hitsFrozen = 0; // P1-13-AK: hits already given their hurt freeze
   bool spellUsed = false; // AKP-4d: the equipped spell's single run charge
   bool completed = false;
   bool failed = false;
@@ -258,6 +456,24 @@ class LevelSession {
         if (grid[y][x] == TileKind.crackedWall) {
           walls.add(CrackedWall(x, y, 3));
         }
+        if (grid[y][x] == TileKind.pushBlock) blocks.add(PushBlock(x, y));
+        if (grid[y][x] == TileKind.crumble) crumbles.add(CrumbleTile(x, y));
+        if (grid[y][x] == TileKind.door &&
+            (y == 0 || grid[y - 1][x] != TileKind.door)) {
+          var b = y;
+          while (b + 1 < level.height && grid[b + 1][x] == TileKind.door) {
+            b++;
+          }
+          doors.add(DoorEntity(x, y, b));
+        }
+        if (grid[y][x] == TileKind.gate &&
+            (y == 0 || grid[y - 1][x] != TileKind.gate)) {
+          var b = y;
+          while (b + 1 < level.height && grid[b + 1][x] == TileKind.gate) {
+            b++;
+          }
+          gates.add(GateEntity(x, y, b));
+        }
       }
     }
 
@@ -274,7 +490,7 @@ class LevelSession {
       extraAirJumps: loadout.extraAirJumps,
       meleePower: loadout.meleePower,
       hasLunge: loadout.weapon.special == WeaponSpecial.lunge,
-      forgivingJumps: loadout.forgivingJumps,
+      style: loadout.style,
     );
     cameraX = player.body.centerX;
     respawnX = player.body.x;
@@ -290,7 +506,10 @@ class LevelSession {
         case SpawnKind.apple:
         case SpawnKind.feather:
         case SpawnKind.heart:
+        case SpawnKind.key: // P2-07-AK
           pickups.add(PickupEntity(s.kind, cx, cy));
+        case SpawnKind.lever: // P2-08-AK: linked in reading order
+          levers.add(LeverEntity(s.x, s.y, gates[levers.length]));
         case SpawnKind.chest:
           chests.add(ChestEntity(cx, cy, secret: false));
         case SpawnKind.secretChest:
@@ -330,6 +549,10 @@ class LevelSession {
           enemies.add(PyreWispCore(x: cx - 13, y: cy - 11));
         case SpawnKind.slagHound:
           enemies.add(SlagHoundCore(x: cx - 13, y: cy - 11));
+        case SpawnKind.spring:
+          springs.add(SpringEntity(s.x, s.y));
+        case SpawnKind.portal:
+          portals.add(PortalEntity(s.pair, s.x, s.y));
         case SpawnKind.player:
           break;
         case SpawnKind.exit:
@@ -339,6 +562,17 @@ class LevelSession {
     final e = level.exit;
     exitX = e.x * kTileSize + kTileSize / 2;
     exitY = (e.y + 1) * kTileSize; // door base sits on the tile bottom
+
+    // P2-05-AK: moving platforms, and the player lands on them.
+    for (final m in level.movers) {
+      movers.add(MovingPlatform(m));
+    }
+    if (movers.isNotEmpty) player.floors = [for (final m in movers) m.box];
+
+    // P2-04-AK: link each portal to the other end with its digit.
+    for (final p in portals) {
+      p.partner = portals.firstWhere((q) => q.pair == p.pair && q != p);
+    }
 
     // Hoppers have no legend char (frozen legend): levels place them via
     // "meta: hopperN=tx,ty" (tile coords), consumed here.
@@ -407,6 +641,12 @@ class LevelSession {
 
   void update(double dt, InputIntent input) {
     if (over) return;
+    // P1-13-AK: a hit the player took last frame freezes the sim for a
+    // beat (never shortening a longer freeze already running).
+    if (hitsTaken != _hitsFrozen) {
+      _hitsFrozen = hitsTaken;
+      if (!player.isDead && hitPause < kHurtPause) hitPause = kHurtPause;
+    }
     if (hitPause > 0) {
       // Hit-pause freezes both parties (spec §3).
       hitPause -= dt;
@@ -444,7 +684,12 @@ class LevelSession {
       }
     }
 
+    // --- moving platforms (P2-05-AK): move, carrying the rider.
+    _updateMovers(dt);
+
     // --- player
+    // P2-03-AK: pushing slows the player to the block's speed.
+    player.speedCap = _pushTime > 0 ? kPushSpeed : double.infinity;
     final wasAttacking = player.attacking;
     player.update(dt, input);
     final pev = player.takeEvents();
@@ -468,6 +713,18 @@ class LevelSession {
       return;
     }
 
+    // --- springs (P2-02-AK): walking or falling onto a pad launches you.
+    _updateSprings(dt);
+
+    // --- push blocks (P2-03-AK)
+    _updateBlocks(dt, input);
+
+    // --- crumbling platforms (P2-06-AK)
+    _updateCrumbles(dt);
+
+    // --- portals (P2-04-AK)
+    _updatePortals(dt);
+
     // --- checkpoints: light the campfire you walk into
     for (final c in checkpoints) {
       if (c.lit) continue;
@@ -475,7 +732,8 @@ class LevelSession {
           (player.body.centerY - c.y).abs() < kCheckpointRadius + 8) {
         c.lit = true;
         respawnX = c.x - player.body.w / 2;
-        respawnY = c.y - player.body.h + 8;
+        // P1-07-AK: standing height, even if the fire was lit mid-duck.
+        respawnY = c.y - kPlayerHeight + 8;
         _events.add(
           SessionEvent(SessionEventKind.checkpointLit, x: c.x, y: c.y),
         );
@@ -669,7 +927,11 @@ class LevelSession {
       a.y += a.vy * dt;
       final tx = (a.x / kTileSize).floor(), ty = (a.y / kTileSize).floor();
       final t = tileAt(tx, ty);
-      if (t == TileKind.solid || t == TileKind.crackedWall) {
+      if (t == TileKind.solid ||
+          t == TileKind.crackedWall ||
+          t == TileKind.pushBlock ||
+          t == TileKind.door ||
+          t == TileKind.gate) {
         a.active = false;
         _events.add(SessionEvent(SessionEventKind.appleBroke, x: a.x, y: a.y));
         continue;
@@ -717,7 +979,11 @@ class LevelSession {
       sh.y += sh.vy * dt;
       final tx = (sh.x / kTileSize).floor(), ty = (sh.y / kTileSize).floor();
       final t = tileAt(tx, ty);
-      if (t == TileKind.solid || t == TileKind.crackedWall) {
+      if (t == TileKind.solid ||
+          t == TileKind.crackedWall ||
+          t == TileKind.pushBlock ||
+          t == TileKind.door ||
+          t == TileKind.gate) {
         sh.active = false;
         _events.add(
           SessionEvent(SessionEventKind.emberShotBroke, x: sh.x, y: sh.y),
@@ -808,6 +1074,10 @@ class LevelSession {
           _events.add(
             SessionEvent(SessionEventKind.heartPickup, x: p.x, y: p.y),
           );
+        } else if (p.kind == SpawnKind.key) {
+          p.collected = true;
+          keysHeld++;
+          _events.add(SessionEvent(SessionEventKind.keyPickup, x: p.x, y: p.y));
         } else {
           p.collected = true;
           feathersCollected++;
@@ -815,6 +1085,9 @@ class LevelSession {
         }
       }
     }
+
+    _updateDoors(dt); // P2-07-AK
+    _updateLevers(dt); // P2-08-AK
 
     // --- chests
     for (final ch in chests) {
@@ -854,6 +1127,372 @@ class LevelSession {
         b.bottom > doorTop &&
         b.top < exitY) {
       _complete();
+    }
+  }
+
+  /// True when grid cell (tx, ty) overlaps the player or a live enemy (a
+  /// block never moves into a body).
+  bool _cellOccupied(int tx, int ty) {
+    final l = tx * kTileSize, t = ty * kTileSize;
+    bool hits(double x, double y, double w, double h) =>
+        x < l + kTileSize && x + w > l && y < t + kTileSize && y + h > t;
+    final b = player.body;
+    if (!player.isDead && hits(b.x, b.y, b.w, b.h)) return true;
+    for (final e in enemies) {
+      if (e.alive && hits(e.body.x, e.body.y, e.body.w, e.body.h)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _cellFree(int tx, int ty) =>
+      tx >= 0 &&
+      tx < level.width &&
+      (ty >= level.height || ty < 0 || grid[ty][tx] == TileKind.empty);
+
+  void _moveBlock(PushBlock k, int dx, int dy) {
+    grid[k.ty][k.tx] = TileKind.empty;
+    k.tx += dx;
+    k.ty += dy;
+    k.ox -= dx * kTileSize;
+    k.oy -= dy * kTileSize;
+    if (k.ty >= level.height) {
+      k.gone = true; // dropped out of the map
+    } else {
+      grid[k.ty][k.tx] = TileKind.pushBlock;
+    }
+    wallsDirty = true; // the tile layer re-picks grass tops
+  }
+
+  void _updateBlocks(double dt, InputIntent input) {
+    if (blocks.isEmpty) return;
+    // Slide / drop the sprites toward their cells.
+    for (final k in blocks) {
+      if (k.gone) continue;
+      final sx = kPushSpeed * dt, sy = kPushFallSpeed * dt;
+      k.ox = k.ox.abs() <= sx ? 0 : k.ox - sx * k.ox.sign;
+      k.oy = k.oy.abs() <= sy ? 0 : k.oy - sy * k.oy.sign;
+    }
+    // Gravity: an unsupported block at rest drops a tile (stacks on
+    // anything solid, a platform, a ladder or another block).
+    for (final k in blocks) {
+      if (k.gone || k.moving) continue;
+      final below = k.ty + 1;
+      if (_cellFree(k.tx, below) &&
+          (below >= level.height || !_cellOccupied(k.tx, below))) {
+        _moveBlock(k, 0, 1);
+      }
+    }
+    blocks.removeWhere((k) => k.gone && !k.moving);
+    // Pushing: on the ground, pressing into a block at foot height.
+    final b = player.body;
+    final dir = input.dirX > 0 ? 1 : (input.dirX < 0 ? -1 : 0);
+    PushBlock? target;
+    if (dir != 0 && b.onGround && !player.isDead && !player.rolling) {
+      final tx = dir > 0
+          ? ((b.right + 0.5) / kTileSize).floor()
+          : ((b.left - 0.5) / kTileSize).floor();
+      final ty = ((b.bottom - 0.5) / kTileSize).floor();
+      for (final k in blocks) {
+        if (!k.gone && k.tx == tx && k.ty == ty) target = k;
+      }
+    }
+    if (target == null) {
+      // Following a block that is still sliding away: keep leaning in (and
+      // keep the push speed, so the player never runs into its sprite).
+      final k = _pushed;
+      if (k != null && dir != 0 && dir == _pushDir && b.onGround) {
+        final gap = dir > 0
+            ? k.tx * kTileSize - b.right
+            : b.left - (k.tx + 1) * kTileSize;
+        // Still sliding, or it just arrived and the player is a step behind.
+        if (k.moving || gap <= 4) return;
+      }
+      _pushTime = 0;
+      _pushDir = 0;
+      _pushed = null;
+      return;
+    }
+    if (dir != _pushDir) _pushTime = 0;
+    _pushDir = dir;
+    _pushTime += dt;
+    final heavy = target.ty > 0 &&
+        grid[target.ty - 1][target.tx] == TileKind.pushBlock;
+    if (_pushTime >= kPushDelay &&
+        !target.moving &&
+        !heavy &&
+        _cellFree(target.tx + dir, target.ty) &&
+        target.ty < level.height &&
+        !_cellOccupied(target.tx + dir, target.ty)) {
+      _moveBlock(target, dir, 0);
+      _pushed = target;
+      _events.add(SessionEvent(
+        SessionEventKind.blockPushed,
+        x: target.tx * kTileSize + kTileSize / 2,
+        y: (target.ty + 1) * kTileSize,
+      ));
+    }
+  }
+
+  /// P2-03-AK: a death puts every block back home (a block shoved into a
+  /// corner can never strand a run).
+  void _resetBlocks() {
+    for (final k in blocks) {
+      if (!k.gone) grid[k.ty][k.tx] = TileKind.empty;
+    }
+    final keep = <PushBlock>[];
+    for (final k in blocks) {
+      final fresh = PushBlock(k.homeX, k.homeY);
+      keep.add(fresh);
+    }
+    blocks
+      ..clear()
+      ..addAll(keep);
+    for (final k in blocks) {
+      grid[k.ty][k.tx] = TileKind.pushBlock;
+    }
+    _pushTime = 0;
+    _pushDir = 0;
+    _pushed = null;
+    wallsDirty = true;
+  }
+
+  /// True when the body overlaps a solid tile.
+  bool _inSolid(double x, double y, double w, double h) {
+    final tx0 = (x / kTileSize).floor(), tx1 = ((x + w) / kTileSize).ceil() - 1;
+    final ty0 = (y / kTileSize).floor(), ty1 = ((y + h) / kTileSize).ceil() - 1;
+    for (var ty = ty0; ty <= ty1; ty++) {
+      for (var tx = tx0; tx <= tx1; tx++) {
+        final t = tileAt(tx, ty);
+        if (t == TileKind.solid ||
+            t == TileKind.crackedWall ||
+            t == TileKind.pushBlock ||
+            t == TileKind.door ||
+          t == TileKind.gate) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// P2-05-AK: the rider moves exactly with the platform (walls stop the
+  /// sideways carry; a ceiling stops the lift). Leaving it keeps no
+  /// momentum, so jumps reach exactly as far as from the ground.
+  void _updateMovers(double dt) {
+    if (movers.isEmpty) return;
+    final b = player.body;
+    final standing = player.isDead || player.climbing
+        ? null
+        : onFloorBox(b, player.floors);
+    riding = null;
+    for (final m in movers) {
+      final rider = identical(standing, m.box) && b.vy >= 0;
+      final (dx, dy) = m.advance(dt);
+      if (!rider) continue;
+      riding = m;
+      if (dx != 0) {
+        final svx = b.vx, svy = b.vy;
+        b
+          ..vx = dx / dt
+          ..vy = 0;
+        integrate(b, dt, tileAt);
+        b
+          ..vx = svx
+          ..vy = svy;
+      }
+      if (dy != 0) {
+        b.y += dy;
+        if (_inSolid(b.x, b.y, b.w, b.h)) b.y -= dy;
+      }
+      b.onGround = true;
+    }
+  }
+
+  /// P2-06-AK: standing on a whole crumble starts its shake; a shake runs
+  /// out into a fall; a fallen tile comes back once its time is up and no
+  /// body is in its cell.
+  void _updateCrumbles(double dt) {
+    if (crumbles.isEmpty) return;
+    final b = player.body;
+    final standing = !player.isDead && !player.climbing && b.vy >= 0;
+    for (final c in crumbles) {
+      c.age += dt;
+      switch (c.state) {
+        case CrumbleState.whole:
+          final left = c.tx * kTileSize, top = c.ty * kTileSize;
+          if (standing &&
+              (b.bottom - top).abs() < 0.5 &&
+              b.right > left + 0.01 &&
+              b.left < left + kTileSize - 0.01) {
+            c
+              ..state = CrumbleState.shaking
+              ..timer = kCrumbleDelay
+              ..age = 0;
+            _events.add(SessionEvent(SessionEventKind.crumbleShake,
+                x: c.centerX, y: c.centerY));
+          }
+        case CrumbleState.shaking:
+          c.timer -= dt;
+          if (c.timer <= 1e-9) {
+            c
+              ..state = CrumbleState.fallen
+              ..timer = kCrumbleRespawn
+              ..age = 0;
+            grid[c.ty][c.tx] = TileKind.empty;
+            _events.add(SessionEvent(SessionEventKind.crumbleFall,
+                x: c.centerX, y: c.centerY));
+          }
+        case CrumbleState.fallen:
+          c.timer -= dt;
+          if (c.timer <= 1e-9 && !_cellOccupied(c.tx, c.ty)) {
+            c
+              ..state = CrumbleState.whole
+              ..timer = 0
+              ..age = 0;
+            grid[c.ty][c.tx] = TileKind.crumble;
+            _events.add(SessionEvent(SessionEventKind.crumbleBack,
+                x: c.centerX, y: c.centerY));
+          }
+      }
+    }
+  }
+
+  /// P2-06-AK: a death makes every crumbling platform whole again.
+  /// P2-07-AK: touching a shut door (the body pressed against or overlapping
+  /// one of its cells, 1 px of slack) with a key in hand spends the key and
+  /// opens the whole door. Without a key nothing happens: the door is solid.
+  void _updateDoors(double dt) {
+    if (doors.isEmpty) return;
+    final b = player.body;
+    for (final d in doors) {
+      if (d.open) {
+        d.age += dt;
+        continue;
+      }
+      if (keysHeld <= 0 || player.isDead) continue;
+      final left = d.tx * kTileSize.toDouble(), right = left + kTileSize;
+      final top = d.top * kTileSize.toDouble();
+      final bottom = (d.bottom + 1) * kTileSize.toDouble();
+      final touching = b.right >= left - 1 &&
+          b.left <= right + 1 &&
+          b.bottom > top &&
+          b.top < bottom;
+      if (!touching) continue;
+      keysHeld--;
+      d
+        ..open = true
+        ..age = 0;
+      for (var y = d.top; y <= d.bottom; y++) {
+        grid[y][d.tx] = TileKind.empty;
+      }
+      wallsDirty = true;
+      _events.add(
+        SessionEvent(SessionEventKind.doorOpen, x: d.centerX, y: d.centerY),
+      );
+    }
+  }
+
+  /// P2-08-AK: the player's body overlapping an unpulled lever's cell pulls
+  /// it and opens its gate. Pulled levers ignore further contact.
+  void _updateLevers(double dt) {
+    if (levers.isEmpty) return;
+    for (final g in gates) {
+      if (g.open) g.age += dt;
+    }
+    if (player.isDead) return;
+    final b = player.body;
+    for (final l in levers) {
+      if (l.pulled) continue;
+      final left = l.tx * kTileSize.toDouble();
+      final top = l.ty * kTileSize.toDouble();
+      if (b.right <= left ||
+          b.left >= left + kTileSize ||
+          b.bottom <= top ||
+          b.top >= top + kTileSize) {
+        continue;
+      }
+      l.pulled = true;
+      _events.add(
+        SessionEvent(SessionEventKind.leverPulled, x: l.centerX, y: l.centerY),
+      );
+      final g = l.gate;
+      if (g.open) continue;
+      g
+        ..open = true
+        ..age = 0;
+      for (var y = g.top; y <= g.bottom; y++) {
+        grid[y][g.tx] = TileKind.empty;
+      }
+      wallsDirty = true;
+      _events.add(
+        SessionEvent(SessionEventKind.gateOpen, x: g.centerX, y: g.centerY),
+      );
+    }
+  }
+
+  void _resetCrumbles() {
+    for (final c in crumbles) {
+      c
+        ..state = CrumbleState.whole
+        ..timer = 0
+        ..age = 0;
+      grid[c.ty][c.tx] = TileKind.crumble;
+    }
+  }
+
+  void _updatePortals(double dt) {
+    if (portals.isEmpty) return;
+    for (final p in portals) {
+      if (p.flash > 0) p.flash = math.max(0, p.flash - dt);
+    }
+    if (player.isDead) return;
+    final b = player.body;
+    final cx = b.centerX, cy = b.centerY;
+    final closed = _portalClosed;
+    if (closed != null && !closed.containsPoint(cx, cy)) _portalClosed = null;
+    for (final p in portals) {
+      if (p == _portalClosed || !p.containsPoint(cx, cy)) continue;
+      final to = p.partner;
+      // Same height within the doorway, centred across it; velocity and
+      // facing are untouched.
+      final dy = (b.y - p.top).clamp(0.0, 2 * kTileSize - b.h);
+      b.x = to.centerX - b.w / 2;
+      b.y = to.top + dy;
+      _portalClosed = to;
+      p.flash = kPortalFlashTime;
+      to.flash = kPortalFlashTime;
+      _events.add(SessionEvent(
+        SessionEventKind.portalWarp,
+        x: to.centerX,
+        y: to.top + kTileSize,
+      ));
+      break;
+    }
+  }
+
+  void _updateSprings(double dt) {
+    if (springs.isEmpty) return;
+    final b = player.body;
+    for (final sp in springs) {
+      if (sp.squash > 0) sp.squash = math.max(0, sp.squash - dt);
+      if (player.isDead || b.vy < 0) continue;
+      // Feet on or in the pad, overlapping its 14 px wide coil.
+      if (b.right <= sp.left + 1 || b.left >= sp.left + kTileSize - 1) {
+        continue;
+      }
+      if (b.bottom < sp.top || b.bottom > sp.bottom + 0.5) continue;
+      player.springLaunch(springLaunchSpeed(
+        level.tallSprings ? kSpringTallRiseTiles : kSpringRiseTiles,
+      ));
+      _playerEvents.addAll(player.takeEvents());
+      sp.squash = kSpringSquashTime;
+      _events.add(SessionEvent(
+        SessionEventKind.springBounce,
+        x: sp.left + kTileSize / 2,
+        y: sp.top,
+      ));
     }
   }
 
@@ -1058,6 +1697,9 @@ class LevelSession {
 
   void _respawn() {
     player.reviveAt(respawnX, respawnY, iFrames: kRespawnIFrames);
+    _resetBlocks(); // P2-03-AK
+    _resetCrumbles(); // P2-06-AK
+    _portalClosed = null; // P2-04-AK
     cameraX = player.body.centerX;
     // Clear the landing zone. Without this a campfire next to a patrol route
     // means respawning straight back into the thing that just killed you —

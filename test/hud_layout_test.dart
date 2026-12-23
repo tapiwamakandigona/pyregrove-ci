@@ -21,12 +21,17 @@ import 'package:pyregrove/core/save.dart';
 import 'package:pyregrove/game/components/hud.dart';
 import 'package:pyregrove/game/ember_game.dart';
 import 'package:pyregrove/game/player/player_core.dart' show PlayerState;
+import 'package:pyregrove/game/touch_layout.dart';
+import 'package:pyregrove/audio/settings.dart';
+import 'package:pyregrove/ui/controls_layout_screen.dart';
+import 'package:flutter/material.dart' show MaterialApp, Key;
 import 'package:pyregrove/ui/app_state.dart';
 
 Future<EmberGame> bootGame({
   double? hudScale,
   bool? mirrored,
   double? lift,
+  TouchLayout? layout,
 }) async {
   AppState.diskWrites = false;
   AppState.init(store: SaveStore(), save: SaveData(tutorialSeen: true));
@@ -36,6 +41,7 @@ Future<EmberGame> bootGame({
     hudScaleOverride: hudScale,
     hudMirroredOverride: mirrored,
     hudLiftOverride: lift,
+    touchLayoutOverride: layout,
   );
   game.onGameResize(Vector2(800, 450));
   await game.onLoad();
@@ -631,5 +637,228 @@ void main() {
         reason: 'outline ink is not dark',
       );
     }
+  });
+
+  // ---------------------------------------------------------------------
+  // P1-08-AK: touch buttons you can move and resize.
+  group('P1-08 movable buttons', () {
+    const vw = EmberGame.viewWidth, vh = EmberGame.viewHeight;
+    Map<HudControl, Rect> defaults({double scale = 1, bool mirrored = false}) =>
+        defaultHudRects(viewW: vw, viewH: vh, scale: scale, mirrored: mirrored);
+    final frame = hudFrame(vw, vh, EdgeInsets.zero);
+    final obstacles = hudObstacles(viewW: vw);
+
+    test('the smallest allowed button is >= 48 dp on the smallest phone', () {
+      // One view unit is kSmallestPhoneDp / 198 dp on a 320-dp-tall phone.
+      expect(kMinTargetUnits * kSmallestPhoneDp / vh, greaterThanOrEqualTo(48));
+      for (final scale in [0.85, 1.0, 1.2]) {
+        for (final r in defaults(scale: scale).values) {
+          expect(r.width, greaterThanOrEqualTo(kMinTargetUnits));
+        }
+      }
+    });
+
+    test('the default rects are exactly what the mounted HUD draws', () async {
+      for (final mirrored in [false, true]) {
+        final game = await bootGame(mirrored: mirrored);
+        final d = defaults(mirrored: mirrored);
+        for (final c in HudControl.values) {
+          expect(rectOf(game.hudButton(c)), d[c], reason: '$c mirrored=$mirrored');
+        }
+      }
+    });
+
+    test('a saved layout round-trips through JSON and the settings file', () {
+      final ed = TouchLayoutEditor(viewW: vw, viewH: vh, defaults: defaults());
+      expect(ed.move(HudControl.left, 0, -70), isTrue);
+      expect(ed.resize(HudControl.left, 8), isTrue);
+      expect(ed.move(HudControl.jump, -100, -60), isTrue);
+      final layout = ed.toLayout();
+      expect(layout.isDefault, isFalse);
+      expect(TouchLayout.fromJson(layout.toJson()), layout);
+      final settings = AudioSettings(touchLayout: layout);
+      final back = AudioSettings.fromJson(settings.toJson());
+      expect(back.touchLayout, layout);
+      // Reloaded, the same rects come back.
+      final again = TouchLayoutEditor(
+          viewW: vw, viewH: vh, defaults: defaults(), initial: back.touchLayout);
+      for (final c in HudControl.values) {
+        expect(again.rects[c]!.center.dx, closeTo(ed.rects[c]!.center.dx, 1e-6));
+        expect(again.rects[c]!.center.dy, closeTo(ed.rects[c]!.center.dy, 1e-6));
+        expect(again.rects[c]!.width, closeTo(ed.rects[c]!.width, 1e-6));
+      }
+    });
+
+    test('old settings files and broken layouts load as the default', () {
+      expect(AudioSettings.fromJson({'musicVolume': 0.5}).touchLayout.isDefault,
+          isTrue);
+      expect(TouchLayout.fromJson(null).isDefault, isTrue);
+      expect(TouchLayout.fromJson('junk').isDefault, isTrue);
+      // A layout missing a button is not a whole layout.
+      expect(
+          TouchLayout.fromJson({
+            'jump': {'cx': 0.5, 'cy': 0.5, 'size': 40},
+          }).isDefault,
+          isTrue);
+      // Out-of-range sizes are clamped into the allowed range.
+      final all = {
+        for (final c in HudControl.values)
+          c.name: {'cx': 0.1 * (c.index + 1), 'cy': 0.5, 'size': 5},
+      };
+      final l = TouchLayout.fromJson(all);
+      for (final s in l.spots.values) {
+        expect(s.size, kMinTargetUnits);
+      }
+    });
+
+    test('moving: never onto another button, the pause, the hearts or off '
+        'screen', () {
+      final ed = TouchLayoutEditor(viewW: vw, viewH: vh, defaults: defaults());
+      final sword = ed.rects[HudControl.sword]!;
+      // Dragging jump straight left into the sword is blocked.
+      final before = ed.rects[HudControl.jump]!;
+      ed.move(HudControl.jump, -(before.left - sword.left), 0);
+      expect(ed.rects[HudControl.jump]!.overlaps(sword), isFalse);
+      // Far off-screen drags clamp to the edge.
+      ed.move(HudControl.left, -500, 500);
+      expect(ed.rects[HudControl.left]!.left, 0);
+      expect(ed.rects[HudControl.left]!.bottom, vh);
+      // A seeded storm of drags and resizes keeps the layout valid.
+      var seed = 7;
+      double rnd() {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      }
+      for (var i = 0; i < 3000; i++) {
+        final c = HudControl.values[(rnd() * HudControl.values.length).floor()];
+        if (rnd() < 0.8) {
+          ed.move(c, (rnd() - 0.5) * 60, (rnd() - 0.5) * 60);
+        } else {
+          ed.resize(c, rnd() < 0.5 ? -kResizeStep : kResizeStep);
+        }
+        expect(layoutValid(ed.rects, frame: frame, obstacles: obstacles),
+            isTrue,
+            reason: 'step $i broke the layout');
+      }
+    });
+
+    test('resizing stays within 30..80 units and never grows into a '
+        'neighbour', () {
+      final ed = TouchLayoutEditor(viewW: vw, viewH: vh, defaults: defaults());
+      for (var i = 0; i < 40; i++) {
+        ed.resize(HudControl.down, -kResizeStep);
+      }
+      expect(ed.rects[HudControl.down]!.width, kMinTargetUnits);
+      // Move the dash into open space and grow it to the maximum.
+      ed.move(HudControl.dash, -120, -40);
+      for (var i = 0; i < 40; i++) {
+        ed.resize(HudControl.dash, kResizeStep);
+      }
+      final dash = ed.rects[HudControl.dash]!;
+      expect(dash.width, lessThanOrEqualTo(kMaxTargetUnits));
+      for (final e in ed.rects.entries) {
+        if (e.key != HudControl.dash) {
+          expect(dash.overlaps(e.value), isFalse, reason: '${e.key}');
+        }
+      }
+    });
+
+    test('reset restores the default layout, and saves as the default', () {
+      final ed = TouchLayoutEditor(viewW: vw, viewH: vh, defaults: defaults());
+      ed.move(HudControl.jump, -60, -60);
+      ed.resize(HudControl.jump, 8);
+      expect(ed.isDefault, isFalse);
+      ed.reset();
+      expect(ed.isDefault, isTrue);
+      expect(ed.rects, defaults());
+      expect(ed.toLayout().isDefault, isTrue);
+    });
+
+    test('the game draws a saved layout, and the moved jump still jumps',
+        () async {
+      final ed = TouchLayoutEditor(viewW: vw, viewH: vh, defaults: defaults());
+      expect(ed.move(HudControl.jump, -130, -60), isTrue);
+      expect(ed.resize(HudControl.jump, 8), isTrue);
+      final layout = ed.toLayout();
+      final game = await bootGame(layout: layout);
+      final jump = game.hudButton(HudControl.jump);
+      expect(rectOf(jump).center.dx, closeTo(ed.rects[HudControl.jump]!.center.dx, 1e-6));
+      expect(rectOf(jump).center.dy, closeTo(ed.rects[HudControl.jump]!.center.dy, 1e-6));
+      expect(jump.size.x, closeTo(kHudJumpBtnBase + 8, 1e-6));
+      final all = buttons(game);
+      for (var i = 0; i < all.length; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+          expect(rectOf(all[i]).overlaps(rectOf(all[j])), isFalse);
+        }
+      }
+      for (var i = 0; i < 120; i++) {
+        game.update(1 / 60);
+      }
+      expect(game.session.player.body.onGround, isTrue);
+      final y0 = game.session.player.body.y;
+      game.handleTapDown(21, tapDown(centreOf(jump)));
+      for (var i = 0; i < 6; i++) {
+        game.update(1 / 60);
+      }
+      expect(game.session.player.body.y, lessThan(y0 - 4),
+          reason: 'the moved jump button must still jump');
+    });
+
+    test('a saved layout that would overlap on this screen falls back to '
+        'the default', () async {
+      final bad = TouchLayout({
+        for (final c in HudControl.values) c: const ControlSpot(0.5, 0.8, 40),
+      });
+      final game = await bootGame(layout: bad);
+      final d = defaults();
+      for (final c in HudControl.values) {
+        expect(rectOf(game.hudButton(c)), d[c]);
+      }
+    });
+
+    testWidgets('editor screen: drag moves a button, Done saves, Reset '
+        'restores', (tester) async {
+      tester.view.physicalSize = const ui.Size(704, 396);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = AudioSettings(fillScreen: false);
+      AudioSettings? saved;
+      await tester.pumpWidget(MaterialApp(
+        home: ControlsLayoutScreen(
+          settings: settings,
+          onSave: (s) async => saved = s,
+        ),
+      ));
+      await tester.pump();
+      final left = find.byKey(const Key('layout-left'));
+      final before = tester.getCenter(left);
+      await tester.drag(left, const Offset(0, -100));
+      await tester.pump();
+      final after = tester.getCenter(left);
+      expect(after.dy, lessThan(before.dy - 60));
+      expect(after.dx, closeTo(before.dx, 0.01));
+      final w0 = tester.getSize(left).width;
+      await tester.tap(find.byKey(const Key('layout-bigger')));
+      await tester.pump();
+      expect(tester.getSize(left).width, closeTo(w0 + kResizeStep * 2, 0.01));
+      await tester.tap(find.byKey(const Key('layout-done')));
+      await tester.pump();
+      expect(saved, isNotNull);
+      expect(saved!.touchLayout.isDefault, isFalse);
+      // Reset brings back the default, and saving it stores the default.
+      await tester.pumpWidget(MaterialApp(
+        home: ControlsLayoutScreen(
+          settings: settings,
+          onSave: (s) async => saved = s,
+        ),
+      ));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('layout-reset')));
+      await tester.pump();
+      expect(tester.getCenter(find.byKey(const Key('layout-left'))), before);
+      await tester.tap(find.byKey(const Key('layout-done')));
+      await tester.pump();
+      expect(saved!.touchLayout.isDefault, isTrue);
+    });
   });
 }
