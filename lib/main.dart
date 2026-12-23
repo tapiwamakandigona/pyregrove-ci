@@ -1,5 +1,6 @@
 // main.dart — boot: services up, landscape lock, straight to the title.
 import 'dart:async';
+import 'meta/companions.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'audio/settings.dart';
 import 'core/crash_guard.dart';
 import 'core/save.dart';
 import 'game/asset_warmup.dart';
+import 'game/gamepad_input.dart';
 import 'telemetry/consent_dialog.dart';
 import 'telemetry/telemetry_bootstrap.dart';
 import 'telemetry/telemetry_service.dart';
@@ -28,8 +30,13 @@ Future<void> main() async {
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
+  // P1-06-AK: gamepad input (fail-open: no plugin, no pad input).
+  GamepadInput.instance.start();
+
   final settings = await SettingsStore.load();
   AudioService.instance = AudioService(settings);
+  // P1-11-AK: the player's saved pad bindings drive the live pad.
+  settings.bindings.applyTo(GamepadInput.instance.core);
   await AudioService.initPlatformAudio();
 
   final store = SaveStore();
@@ -67,6 +74,7 @@ Future<void> main() async {
   );
 
   runApp(const PyregroveApp());
+  unawaited(companions.start(save));
 }
 
 Future<void> _warmUpAfterFirstFrame(SaveData save) async {

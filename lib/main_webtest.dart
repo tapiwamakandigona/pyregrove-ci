@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'core/save.dart';
 import 'game/ember_game.dart';
 import 'meta/catalog.dart' show kWeapons;
+import 'meta/companions.dart';
 import 'meta/daily.dart' show dailyKey;
 import 'audio/audio_service.dart';
 import 'audio/settings.dart';
@@ -55,6 +56,7 @@ void main() {
   AudioService.instance = AudioService(AudioSettings());
 
   final params = Uri.base.queryParameters;
+  companions.selected = Familiar.pip;
 
   // alpha.16 (overflow sweep release): ?screen=title|select|shop|settings|
   // credits boots the REAL meta screen instead of gameplay, so release
@@ -100,6 +102,7 @@ void main() {
       MaterialApp(
         title: 'Pyregrove (web test harness)',
         debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: const Color(0xff141420)),
         home: screen,
       ),
     );

@@ -50,11 +50,21 @@ const List<LevelEntry> kWorld2 = [
 const List<LevelEntry> kBonusLevels = [
   LevelEntry('w1_bonus', 'Ember Hollow', isBonus: true),
   LevelEntry('w2_bonus', 'Slag Cellar', isBonus: true),
+  LevelEntry('w1_canopy', 'Canopy Relay', isBonus: true),
+  LevelEntry('w2_foundry', 'Foundry Switchyard', isBonus: true),
 ];
 
 /// The boss each bonus level waits for (by bonus index): Ember Hollow opens
 /// with the Grove Golem, Slag Cellar with the Kiln Golem.
-const List<String> kBonusGates = ['w1_boss', 'w2_boss'];
+const List<String> kBonusGates = ['w1_boss', 'w2_boss', 'w1_boss', 'w2_boss'];
+
+/// Keep the map's explanation tied to the same gate used by unlock logic.
+String bonusUnlockHint(String levelId) {
+  final index = kBonusLevels.indexWhere((entry) => entry.id == levelId);
+  if (index < 0) return 'Locked';
+  final boss = kCampaignOrder.firstWhere((e) => e.id == kBonusGates[index]);
+  return 'Defeat ${boss.title} to unlock';
+}
 
 bool isWorld2Unlocked(SaveData save) =>
     save.levels['w1_boss']?.finished ?? false;
@@ -88,7 +98,11 @@ bool isLevelUnlocked(SaveData save, int index, {List<LevelEntry>? world}) {
 List<LevelEntry> get kCampaignOrder => [...kWorld1, ...kWorld2];
 
 /// Every playable level file the registry knows about (content tests).
-List<LevelEntry> get kAllLevels => [...kCampaignOrder, ...kBonusLevels];
+List<LevelEntry> get kAllLevels => [
+  ...kCampaignOrder,
+  ...kBonusLevels,
+  ...kTrails.expand((t) => t.stages),
+];
 
 /// The level a "Next level" button should open after clearing [levelId],
 /// or null when there is none to offer: unknown/daily ids, the final boss,
@@ -97,6 +111,16 @@ List<LevelEntry> get kAllLevels => [...kCampaignOrder, ...kBonusLevels];
 /// (docs/research/b-comparables-first-10-minutes.md, Apple Knight) drop the
 /// player straight into the next stage instead of a menu round-trip.
 String? nextLevelId(SaveData save, String levelId) {
+  for (final trail in kTrails) {
+    final index = trail.stages.indexWhere((s) => s.id == levelId);
+    if (index >= 0) {
+      if (index + 1 >= trail.stages.length ||
+          !(save.levels[levelId]?.finished ?? false)) {
+        return null;
+      }
+      return trail.stages[index + 1].id;
+    }
+  }
   final order = kCampaignOrder;
   final i = order.indexWhere((e) => e.id == levelId);
   if (i < 0 || i + 1 >= order.length) return null;
@@ -164,3 +188,45 @@ int maxHearts(SaveData save) {
 
 int appleCapacity(SaveData save) =>
     10 + (save.ownedAbilities.contains('apple_pouch') ? 3 : 0);
+
+class WildTrail {
+  final String name;
+  final int color;
+  final List<LevelEntry> stages;
+  const WildTrail(this.name, this.color, this.stages);
+}
+
+const kTrails = [
+  WildTrail('Honeyrise', 0xFFffc661, [
+    LevelEntry('trail_1_1', 'Pollen Run'),
+    LevelEntry('trail_1_2', 'Nectar Steps'),
+    LevelEntry('trail_1_3', 'Swaying Crown'),
+    LevelEntry('trail_1_4', 'Bramble Bounce'),
+    LevelEntry('trail_1_5', 'The Long Bloom'),
+    LevelEntry('trail_1_6', 'Sunwell Summit'),
+  ]),
+  WildTrail('Moonfen', 0xFFb69cff, [
+    LevelEntry('trail_2_1', 'Mirror Pond'),
+    LevelEntry('trail_2_2', 'Firefly Bend'),
+    LevelEntry('trail_2_3', 'Night Ferry'),
+    LevelEntry('trail_2_4', 'Twin Hollows'),
+    LevelEntry('trail_2_5', 'Vanishing Mile'),
+    LevelEntry('trail_2_6', 'The Lunar Arch'),
+  ]),
+  WildTrail('Frostglass', 0xFF70e6ff, [
+    LevelEntry('trail_3_1', 'Blue Shelf'),
+    LevelEntry('trail_3_2', 'Chime Lifts'),
+    LevelEntry('trail_3_3', 'Broken Floe'),
+    LevelEntry('trail_3_4', 'The Cold Stair'),
+    LevelEntry('trail_3_5', 'Glacier Bells'),
+    LevelEntry('trail_3_6', 'Prism Peak'),
+  ]),
+  WildTrail('Cinderfall', 0xFFff8065, [
+    LevelEntry('trail_4_1', 'Coal Cart'),
+    LevelEntry('trail_4_2', 'Copper Lock'),
+    LevelEntry('trail_4_3', 'Ashen Crown'),
+    LevelEntry('trail_4_4', 'Smelter Row'),
+    LevelEntry('trail_4_5', 'Vault Break'),
+    LevelEntry('trail_4_6', 'Heart of Fire'),
+  ]),
+];

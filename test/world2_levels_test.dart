@@ -12,6 +12,7 @@ import 'package:pyregrove/game/enemies/enemy_core.dart';
 import 'package:pyregrove/game/input_intent.dart';
 import 'package:pyregrove/game/level/level_data.dart';
 import 'package:pyregrove/game/mimic_disguise.dart';
+import 'package:pyregrove/game/player/player_core.dart' show MoveStyle;
 import 'package:pyregrove/game/session.dart';
 import 'package:pyregrove/game/tuning.dart';
 import 'package:pyregrove/meta/progress_state.dart';
@@ -111,6 +112,14 @@ void main() {
             botCanFinish(entry.id),
             isTrue,
             reason: '${entry.id} not completable by the runner bot',
+          );
+        });
+        // P1-02-AK: the same runner bot in the Steady movement style.
+        test('Steady runner bot reaches the door (completable)', () {
+          expect(
+            botCanFinish(entry.id, style: MoveStyle.steady),
+            isTrue,
+            reason: '${entry.id}: Steady runner bot never reached the exit',
           );
         });
       }
@@ -234,9 +243,9 @@ bool _crackedNear(LevelData l, int x, int y) {
 }
 
 /// Same scripted runner bot as world1_levels_test (geometry-only check).
-bool botCanFinish(String id) {
+bool botCanFinish(String id, {MoveStyle style = MoveStyle.classic}) {
   final l = load(id);
-  final s = LevelSession(l, Loadout.starter(), seed: 11);
+  final s = LevelSession(l, Loadout.starter(style: style), seed: 11);
   const dt = 1 / 60;
   final intent = InputIntent();
   var airJumped = false;

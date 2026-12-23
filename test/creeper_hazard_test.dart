@@ -104,8 +104,9 @@ void main() {
     }
     // Camera on #2, then #3: they crawl into the spike trench / the lava
     // and burn — no creeper is left wading in a hazard (the pre-alpha.23
-    // bug). #3 first comes at the player (wall at col 74), turns, then
-    // marches 14 tiles into the lava — about 11 s from waking.
+    // bug). #3 waits past the lava (P1-05b-AK moved it there, because the
+    // new step at the lava's near lip would have turned it back) and comes
+    // at the player, straight into the lava, about 2 s from waking.
     run(s, 15.0, cameraX: 60 * kTileSize);
     expect(creepers[1].alive, isFalse);
     run(s, 14.0, cameraX: 84 * kTileSize);

@@ -11,6 +11,7 @@ import '../game/session.dart';
 import '../l10n/language.dart';
 import '../meta/progress_state.dart';
 import 'app_state.dart';
+import 'controls_screen.dart';
 import '../telemetry/telemetry_service.dart';
 
 /// What the system back gesture should do given the current overlay state.
@@ -170,6 +171,9 @@ class _GameScreenState extends State<GameScreen> {
               onResume: game.resumeGame,
               onRestart: _replay,
               onLeave: _leave,
+              onControls: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ControlsScreen()),
+              ),
             ),
             EmberGame.overlayResults: (context, game) {
               _logEndOnce('won');
@@ -226,12 +230,16 @@ class PauseOverlay extends StatelessWidget {
   /// it; before this the only way to restart a bad run was Leave → card).
   /// Optional so old call sites / the harness keep working.
   final VoidCallback? onRestart;
+
+  /// P1-10-AK: opens the Controls screen. Optional like onRestart.
+  final VoidCallback? onControls;
   const PauseOverlay({
     super.key,
     this.session,
     required this.onResume,
     required this.onLeave,
     this.onRestart,
+    this.onControls,
   });
 
   @override
@@ -263,6 +271,8 @@ class PauseOverlay extends StatelessWidget {
             onPressed: onRestart,
             child: const GroveText('Restart level'),
           ),
+        if (onControls != null)
+          TextButton(onPressed: onControls, child: const GroveText('Controls')),
         TextButton(onPressed: onLeave, child: const GroveText('Leave level')),
       ],
     );

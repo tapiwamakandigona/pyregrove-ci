@@ -12,7 +12,10 @@ import 'package:flutter/painting.dart' show TextPainter;
 
 import '../ember_game.dart';
 import '../hold_button_core.dart';
+import '../joystick_core.dart';
 import '../pixel_heart.dart';
+import '../tutorial_core.dart';
+import '../../l10n/language.dart';
 
 /// A HUD button that reports press/release into a callback pair.
 ///
@@ -565,3 +568,192 @@ class _HudText {
 /// every side? Used for the ghost-when-covering rule (tested directly).
 bool coversRect(ui.Rect button, ui.Rect target, {double pad = 0}) =>
     button.overlaps(target.inflate(pad));
+
+/// P1-09-AK: the on-screen joystick (Settings > Joystick). Replaces the
+/// arrows and the down chevron; [JoystickCore] maps the knob to the same
+/// intents (plus the 8-way dash aim). Drawn procedurally (two rings and a
+/// knob), no image assets. The touch zone is [zoneScale] times the knob
+/// travel so a thumb that lands a little off the ring still grabs it.
+class HudJoystick extends PositionComponent
+    with TapCallbacks, DragCallbacks, HasGameReference<EmberGame> {
+  static const zoneScale = 1.5;
+  final JoystickCore core;
+  final void Function(JoystickIntent) onChanged;
+
+  HudJoystick({required this.onChanged, double radius = kJoystickRadius})
+      : core = JoystickCore(radius: radius),
+        super(
+          size: Vector2.all(radius * zoneScale * 2),
+          anchor: Anchor.center,
+          priority: 10,
+        );
+
+  static final _ring = ui.Paint()
+    ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = 2;
+  static final _fill = ui.Paint();
+  static final _knob = ui.Paint();
+
+  /// Centre of the stick in viewport units.
+  Vector2 get centre => position;
+
+  @override
+  bool containsLocalPoint(Vector2 point) {
+    final r = size.x / 2;
+    final dx = point.x - r, dy = point.y - r;
+    return dx * dx + dy * dy <= r * r;
+  }
+
+  /// Feed a finger at viewport point [p].
+  void pressAt(int pointer, Vector2 p) {
+    core.press(pointer, p.x - position.x, p.y - position.y);
+    onChanged(core.intent);
+  }
+
+  void releasePointer(int pointer) {
+    core.release(pointer);
+    onChanged(core.intent);
+  }
+
+  Vector2 _viewportPoint(Vector2 canvas) =>
+      game.camera.viewport.globalToLocal(canvas);
+
+  @override
+  void onTapDown(TapDownEvent event) =>
+      pressAt(event.pointerId, _viewportPoint(event.canvasPosition));
+
+  @override
+  void onTapUp(TapUpEvent event) => releasePointer(event.pointerId);
+
+  // A held thumb that drifts past the touch slop is promoted from a tap to
+  // a drag (see HudHoldButton): the tap is cancelled, the drag picks up.
+  @override
+  void onTapCancel(TapCancelEvent event) {}
+
+  @override
+  void onDragStart(DragStartEvent event) {
+    super.onDragStart(event);
+    pressAt(event.pointerId, _viewportPoint(event.canvasPosition));
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) =>
+      pressAt(event.pointerId, _viewportPoint(event.canvasEndPosition));
+
+  @override
+  void onDragEnd(DragEndEvent event) {
+    super.onDragEnd(event);
+    releasePointer(event.pointerId);
+  }
+
+  @override
+  void onDragCancel(DragCancelEvent event) {
+    super.onDragCancel(event);
+    releasePointer(event.pointerId);
+  }
+
+  @override
+  void render(ui.Canvas canvas) {
+    final c = ui.Offset(size.x / 2, size.y / 2);
+    final r = core.radius;
+    final alpha = core.active ? 0.9 : 0.5;
+    _fill.color = ui.Color.fromRGBO(20, 16, 28, alpha * 0.45);
+    _ring.color = ui.Color.fromRGBO(244, 234, 213, alpha);
+    _knob.color = ui.Color.fromRGBO(244, 234, 213, alpha * 0.9);
+    canvas.drawCircle(c, r, _fill);
+    canvas.drawCircle(c, r, _ring);
+    canvas.drawCircle(
+      c.translate(core.knobX, core.knobY),
+      r * 0.45,
+      _knob,
+    );
+  }
+}
+
+/// P1-12-AK: the inline tutorial popup — a small panel under the timer with
+/// the HUD button's own glyph and one line of text. Never pauses; reads
+/// [EmberGame.coach] every frame and re-lays its text only when the verb
+/// or the language changes.
+class TutorialPopup extends PositionComponent with HasGameReference<EmberGame> {
+  TutorialPopup() : super(priority: 10, anchor: Anchor.topCenter);
+
+  static const double top = 20;
+  static const double glyph = 14;
+  static const double fadeIn = 0.2;
+  static final _text = TextPaint(
+    style: HudReadout.hudTextStyle.copyWith(fontSize: 7),
+  );
+  final _panel = ui.Paint();
+  final _glyphPaint = ui.Paint()..filterQuality = ui.FilterQuality.none;
+  final Map<String, Sprite> _sprites = {};
+  static final _pos = Vector2.zero();
+  static final _size = Vector2.all(glyph);
+
+  TutorialVerb? _laidFor;
+  String _languageFor = '';
+  TextPainter? _tp;
+
+  /// The verb drawn last frame (tests).
+  TutorialVerb? shown;
+
+  static const _glyphs = <TutorialVerb, List<String>>{
+    TutorialVerb.run: ['hud/btn_left.png', 'hud/btn_right.png'],
+    TutorialVerb.jump: ['hud/icon_jump.png'],
+    TutorialVerb.doubleJump: ['hud/icon_jump.png', 'hud/icon_jump.png'],
+    TutorialVerb.wallClimb: ['hud/icon_jump.png'],
+    TutorialVerb.slide: ['hud/btn_down.png'],
+    TutorialVerb.attack: ['hud/icon_sword.png'],
+    TutorialVerb.dash: ['hud/icon_dash.png'],
+    TutorialVerb.throwApple: ['items/apple.png'],
+  };
+
+  @override
+  Future<void> onLoad() async {
+    for (final path in {for (final l in _glyphs.values) ...l}) {
+      final img = await game.images.load(path);
+      _sprites[path] = path == 'items/apple.png'
+          ? Sprite(img, srcSize: Vector2(32, 32))
+          : Sprite(img);
+    }
+  }
+
+  @override
+  void render(ui.Canvas canvas) {
+    final verb = game.coach.active;
+    shown = verb;
+    if (verb == null) return;
+    if (verb != _laidFor || _languageFor != game.interfaceLanguage) {
+      _laidFor = verb;
+      _languageFor = game.interfaceLanguage;
+      _tp = _text.toTextPainter(groveText(kTipText[verb]!, _languageFor))
+        ..layout(maxWidth: game.viewW * 0.6);
+    }
+    final tp = _tp!;
+    final glyphs = _glyphs[verb]!;
+    final glyphW = glyphs.length * (glyph + 2);
+    final w = glyphW + tp.width + 10;
+    final h = (tp.height > glyph ? tp.height : glyph) + 6;
+    final a = (game.coach.activeTime / fadeIn).clamp(0.0, 1.0);
+    final left = game.viewW / 2 - w / 2;
+    _panel.color = ui.Color.fromRGBO(20, 16, 28, 0.78 * a);
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(
+        ui.Rect.fromLTWH(left, top, w, h),
+        const ui.Radius.circular(3),
+      ),
+      _panel,
+    );
+    _glyphPaint.color = ui.Color.fromRGBO(255, 255, 255, a);
+    var x = left + 4;
+    for (final g in glyphs) {
+      _sprites[g]?.render(
+        canvas,
+        position: _pos..setValues(x, top + (h - glyph) / 2),
+        size: _size,
+        overridePaint: _glyphPaint,
+      );
+      x += glyph + 2;
+    }
+    if (a >= 1) tp.paint(canvas, ui.Offset(x + 2, top + (h - tp.height) / 2));
+  }
+}

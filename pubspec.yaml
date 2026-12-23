@@ -3,7 +3,7 @@ description: "Pyregrove — pixel action-platformer in a cursed burning forest. 
 publish_to: 'none'
 
 # versionName+versionCode for Android.
-version: 1.0.0-alpha.32+44
+version: 1.2.0+45
 
 environment:
   sdk: ^3.8.1
@@ -27,6 +27,12 @@ dependencies:
   # "More from Tsoro Studios" row in Settings (owner directive 2026-09-05b):
   # opens the sibling games' store pages, nothing else.
   url_launcher: ^6.3.1
+  # P1-06-AK gamepad input (owner decision 6, 2026-10-07): the one allowed
+  # new dependency (Flame's gamepads plugin, MIT). Its Android side needs
+  # the MainActivity hook in android/app/.../MainActivity.kt and nothing else.
+  gamepads: ^0.1.12
+  in_app_purchase: 3.3.0
+  in_app_purchase_android: ^0.5.5
 
 dev_dependencies:
   flutter_test:
@@ -38,6 +44,7 @@ flutter:
   assets:
     - CREDITS.md
     - assets/levels/
+    - assets/trails/
     - assets/images/bg/
     - assets/images/enemies/
     - assets/images/fx/

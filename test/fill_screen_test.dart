@@ -191,6 +191,47 @@ void main() {
     }
   });
 
+  test('ambient motes: render() draws every visible mote where it is this '
+      'frame, once per layer, and nothing else', () {
+    const viewW = 462.0;
+    for (final cave in [false, true]) {
+      final motes = AmbientMotes(cave: cave, seed: 7);
+      for (var f = 0; f < 90; f++) {
+        motes.update(1 / 60);
+        final camX = 40.0 * f;
+        final canvas = _PointsCanvas();
+        motes.render(canvas, camX, viewW, 1);
+        // Expected, from positionOf: each mote whose snapped x is within
+        // 4 px of the view, by its snapped top-left, once per layer (2).
+        final expected = <(double, double)>[];
+        for (var i = 0; i < motes.count; i++) {
+          final p = motes.positionOf(i, camX);
+          final x = p.dx.roundToDouble();
+          if (x < -4 || x > viewW + 4) continue;
+          final y = p.dy.roundToDouble();
+          expected
+            ..add((x, y))
+            ..add((x, y));
+        }
+        // Drawn points are square centres on whole-pixel top-lefts: a 1 px
+        // mote sits half a pixel in, a 2 px one a whole pixel in.
+        final drawn = <(double, double)>[];
+        for (final batch in canvas.batches) {
+          for (var k = 0; k < batch.length; k += 2) {
+            final half = batch[k] % 1 == 0 ? 1.0 : 0.5;
+            drawn.add((batch[k] - half, batch[k + 1] - half));
+          }
+        }
+        int byXY((double, double) a, (double, double) b) =>
+            a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2);
+        expected.sort(byXY);
+        drawn.sort(byXY);
+        expect(expected, isNotEmpty, reason: 'cave $cave frame $f');
+        expect(drawn, expected, reason: 'cave $cave frame $f');
+      }
+    }
+  });
+
   test('running knight holds still on screen while the camera follows '
       '(physical-pixel camera snap)', () async {
     final game = await boot(canvas: Vector2(2400, 1080), fill: true);

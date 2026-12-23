@@ -67,6 +67,95 @@ const double kAirJumpSpeed = 265.0;
 const double kForgivingFallGravityMultiplier = 1.15;
 const double kForgivingMaxFallSpeed = 320.0;
 const double kQueuedAirJumpSpeed = -20.0;
+// P1-02-AK Steady: the third movement style, modelled on the reference
+// game's feel (docs/ak-upgrade/reference.md): every jump goes to the same
+// height (releasing never cuts it), the second jump fires at once and adds
+// height, the fall is slower, ledge grace is about 0.2 s and the dash is a
+// short, fast burst (~300 px/s x 0.22 s there; same here, the ground roll
+// and the air dash both use it). Run is a touch slower than Classic so the
+// slower fall does not stretch horizontal reach past the level invariants
+// in test/jump_arc_test.dart (single < 2.9 tiles, double < 4.9, range < 4.5).
+// Jump and air-jump speeds are shared with Classic, so heights match.
+const double kSteadyRunSpeed = 112.0;
+const double kSteadyFallGravityMultiplier = 1.1;
+const double kSteadyMaxFallSpeed = 300.0;
+const double kSteadyCoyoteTime = 0.20;
+const double kSteadyDashSpeed = 300.0;
+const double kSteadyDashDuration = 0.22;
+const double kSteadyDashIFrames = 0.18; // >= 70 % of the dash window
+const double kSteadyDashCooldown = 0.30;
+// P1-05-AK wall moves (owner decision 4: on every wall, always on, in
+// every style). Pressing into a wall while falling caps the fall at the
+// slide speed. Jumping off a wall kicks up at kWallJumpSpeed and out at
+// kWallKickSpeed, with steering locked for kWallJumpLock so the kick reads;
+// steering back in and jumping again climbs a single wall (~1.7 tiles per
+// kick), as in the reference game. A wall jump never spends the double
+// jump or the air dash, and touching a wall restores neither.
+const double kWallSlideSpeed = 60.0; // px/s fall cap while sliding
+const double kWallJumpSpeed = 265.0; // px/s up (same as the air jump)
+const double kWallKickSpeed = 110.0; // px/s away from the wall
+const double kWallJumpLock = 0.10; // s of locked steering after a kick
+const double kWallProbe = 2.0; // px: how close counts as touching
+
+// --- P2-01-AK: ladders. One scheme for every control scheme: Jump held
+// (with no left/right) climbs up, Down climbs down, nothing hangs still,
+// left/right + Jump jumps off, Down + Jump drops, left/right alone lets go.
+// The touch arrows have no Up and the joystick's Up never jumps, so Jump is
+// the climb button everywhere; on the keyboard Up and W are jump keys, so
+// they climb too.
+const double kLadderClimbSpeed = 72.0; // px/s up or down (4.5 tiles/s)
+const double kLadderRegrabLock = 0.25; // s after letting go before a regrab
+
+// --- P2-02-AK: springs. Walking or falling onto a spring launches the
+// player straight up; the double jump and the air dash come back, and an
+// early Jump release never cuts the launch. The launch speed is set from
+// the target rise: v = sqrt(2 g h). The normal rise stays inside the
+// double-jump invariant (jump_arc_test: < 4.9 tiles); the tall rise is for
+// levels that opt in ("meta: springs=tall") and are validated for it.
+const double kSpringRiseTiles = 4.4;
+const double kSpringTallRiseTiles = 7.5;
+const double kSpringSquashTime = 0.28; // s of the coil animation
+
+// --- P2-03-AK: push blocks. Walk into a block on the ground for
+// kPushDelay and it slides one tile at kPushSpeed; keep pushing and it
+// keeps going, the player slowed to the same speed. A block with a block on
+// top is too heavy to push. An unsupported block drops at kPushFallSpeed and
+// stacks on whatever it lands on. A death puts every block back home.
+const double kPushSpeed = 48.0; // px/s (3 tiles/s)
+const double kPushDelay = 0.12; // s of leaning in before the first slide
+const double kPushFallSpeed = 240.0; // px/s
+
+// --- P2-04-AK: portals. A doorway two tiles tall; the body's centre
+// entering it warps the player to the partner doorway, centred in it at the
+// same height within the door, keeping velocity and facing. The partner
+// stays closed until the player's centre has left it, so a warp can never
+// bounce straight back.
+const double kPortalFlashTime = 0.3; // s of the warp flash (render only)
+
+// --- P2-06-AK: crumbling platforms. A one-way floor tile. Standing on it
+// starts a shake that cannot be stopped; kCrumbleDelay later it falls (the
+// cell holds nothing) and kCrumbleRespawn after that it comes back whole,
+// waiting while a body is in its cell. A death restores them all.
+const double kCrumbleDelay = 0.5; // s of shaking before it falls
+const double kCrumbleRespawn = 3.0; // s gone before it comes back
+// P1-07-AK ground slide and duck (owner decision 5). Same numbers in
+// every style. The standing body is kPlayerHeight px tall; ducking or
+// sliding shrinks it to kDuckHeight with the feet planted (the hurtbox is
+// the body, so it shrinks too) and fits under a one-tile gap with 4 px to
+// spare. A slide starts at kSlideSpeed and bleeds kSlideFriction px/s^2
+// for at most kSlideDuration (~2.8 tiles in the open); under a ceiling it
+// keeps at least kSlideMinSpeed so it carries the player through. A
+// player kept low by a ceiling crawls at kCrawlSpeed. Leaving the ground
+// or jumping out of a slide clamps the speed to the run speed, so no jump
+// reaches farther than before (test/jump_arc_test.dart invariants).
+const double kPlayerHeight = 20.0;
+const double kDuckHeight = 12.0;
+const double kSlideSpeed = 210.0; // px/s at slide start
+const double kSlideFriction = 380.0; // px/s^2 bled off during the slide
+const double kSlideDuration = 0.40; // s, longest slide in the open
+const double kSlideMinSpeed = 70.0; // px/s floor while under a ceiling
+const double kSlideEntrySpeed = 60.0; // px/s of run needed to slide
+const double kCrawlSpeed = 40.0; // px/s while kept low by a ceiling
 // Ceiling corner correction (Celeste-style forgiveness): a rising jump that
 // clips a ceiling lip by up to this many px slides around it instead of
 // bonking. Player-only; enemies keep exact collision.
@@ -112,6 +201,15 @@ const double kHitPause = 0.035; // s freeze on a plain melee connect
 const double kKillPause = 0.070; // s freeze when the blow kills
 const double kBossPhasePause = 0.100; // s freeze when a boss changes phase
 const double kBossKillPause = 0.22; // s freeze on a boss's killing blow
+// P1-13-AK: taking a hit freezes the sim briefly too, so the hit reads
+// (the reference game stops for a beat on every hurt). Ordinary tier.
+const double kHurtPause = 0.06; // s freeze when the player is hurt
+/// P1-13-AK: the ceiling every ordinary (non-boss) freeze stays under.
+const double kOrdinaryPauseCeiling = 0.12;
+// P1-13-AK movement juice: landing dust (two puffs spreading from the
+// feet, bigger on a hard landing) and wall dust (a small puff at the wall
+// every kWallDustInterval while sliding). Both budgeted (FxBudget).
+const double kWallDustInterval = 0.09; // s between wall-slide puffs
 const double kHurtIFrames = 1.0; // s invulnerability after taking a hit
 const double kKnockbackSpeed = 150.0; // px/s away from damage source
 // AKP-6b: hazard tiles (spike/fire pits) eject the player up and along the
@@ -147,6 +245,16 @@ const double kEmberShotSpeed = 120.0; // px/s, Ember Totem spit (dodgeable)
 // must never appear later than ~1s before they need a reaction).
 const double kCameraLookAhead = 40.0; // px in facing direction
 const double kCameraSmooth = 8.0; // exp smoothing factor
+// P1-13-AK camera lead toward motion: the look-ahead follows the player's
+// horizontal speed (full kCameraLookAhead at run speed and above, as before)
+// and settles to a small lead in the facing direction when standing, so
+// the camera points where the player is going rather than snapping a
+// fixed 40 px on every turn. A fast fall leads the camera down (up to
+// kCameraFallLead) so the landing is in view, which matters more with
+// Steady's slower, longer falls.
+const double kCameraIdleLead = 16.0; // px in facing direction at rest
+const double kCameraFallLead = 36.0; // px down at terminal fall speed
+const double kCameraFallLeadStart = 160.0; // px/s of fall before it leads
 const double kCameraPeekDown = 56.0; // px when holding down
 
 // Player.

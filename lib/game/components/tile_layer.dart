@@ -17,6 +17,7 @@ class TileLayerComponent extends PositionComponent
   late SpriteBatch _tiles;
   late SpriteBatch _platforms;
   late SpriteBatch _spikes;
+  late SpriteBatch _ladders; // P2-01-AK
   late ui.Image _blockBig;
   late SpriteAnimationTicker _fireTicker;
   late SpriteAnimation _fireAnim;
@@ -29,7 +30,9 @@ class TileLayerComponent extends PositionComponent
   final _wallPaint = ui.Paint()
     ..filterQuality = ui.FilterQuality.none
     ..colorFilter = const ui.ColorFilter.mode(
-        ui.Color(0xFF9A9AB0), ui.BlendMode.modulate); // darker tint
+      ui.Color(0xFF9A9AB0),
+      ui.BlendMode.modulate,
+    ); // darker tint
 
   // Atlas coords in 16px tile units (grass-top / dirt-fill variants).
   static const _grass = [(1, 1), (3, 1), (5, 1)];
@@ -41,15 +44,21 @@ class TileLayerComponent extends PositionComponent
         ? 'tiles/tileset_cave.png'
         : 'tiles/tileset.png';
     _tiles = await SpriteBatch.load(atlas, images: game.images);
-    _platforms =
-        await SpriteBatch.load('props/platform.png', images: game.images);
+    _platforms = await SpriteBatch.load(
+      'props/platform.png',
+      images: game.images,
+    );
     _spikes = await SpriteBatch.load('props/spikes.png', images: game.images);
+    _ladders = await SpriteBatch.load('props/ladder.png', images: game.images);
     _blockBig = await game.images.load('props/block_big.png');
     final fireImage = await game.images.load('fx/fire.png');
     _fireAnim = SpriteAnimation.fromFrameData(
       fireImage,
       SpriteAnimationData.sequenced(
-          amount: 3, stepTime: 0.12, textureSize: Vector2(16, 32)),
+        amount: 3,
+        stepTime: 0.12,
+        textureSize: Vector2(16, 32),
+      ),
     );
     _fireTicker = _fireAnim.createTicker();
     rebuild();
@@ -62,6 +71,7 @@ class TileLayerComponent extends PositionComponent
     _tiles.clear();
     _platforms.clear();
     _spikes.clear();
+    _ladders.clear();
     _firePositions.clear();
 
     for (var y = 0; y < session.level.height; y++) {
@@ -70,7 +80,8 @@ class TileLayerComponent extends PositionComponent
         final px = x * kTileSize, py = y * kTileSize;
         switch (t) {
           case TileKind.solid:
-            final grassTop = session.tileAt(x, y - 1) == TileKind.empty ||
+            final grassTop =
+                session.tileAt(x, y - 1) == TileKind.empty ||
                 session.tileAt(x, y - 1) == TileKind.platform ||
                 session.tileAt(x, y - 1) == TileKind.spikes ||
                 session.tileAt(x, y - 1) == TileKind.fire;
@@ -95,6 +106,17 @@ class TileLayerComponent extends PositionComponent
             );
           case TileKind.fire:
             _firePositions.add(Vector2(px, py - kTileSize));
+          case TileKind.ladder:
+            // P2-01-AK: frame 1 is the capped top (a floor), frame 0 rungs.
+            final top = session.tileAt(x, y - 1) != TileKind.ladder;
+            _ladders.add(
+              source: ui.Rect.fromLTWH(top ? 16 : 0, 0, 16, 16),
+              offset: Vector2(px, py),
+            );
+          case TileKind.pushBlock: // P2-03-AK: drawn by LevelPiecesComponent
+          case TileKind.crumble: // P2-06-AK: drawn by LevelPiecesComponent
+          case TileKind.door: // P2-07-AK: drawn by LevelPiecesComponent
+          case TileKind.gate: // P2-08-AK: drawn by LevelPiecesComponent
           case TileKind.crackedWall:
           case TileKind.empty:
             break;
@@ -117,6 +139,7 @@ class TileLayerComponent extends PositionComponent
     _tiles.render(canvas, paint: _paint);
     _platforms.render(canvas, paint: _paint);
     _spikes.render(canvas, paint: _paint);
+    _ladders.render(canvas, paint: _paint);
 
     // Cracked walls: block_big (32x32) scaled onto the tile, tinted darker.
     for (final w in game.session.walls) {
@@ -125,7 +148,11 @@ class TileLayerComponent extends PositionComponent
         _blockBig,
         const ui.Rect.fromLTWH(0, 0, 32, 32),
         ui.Rect.fromLTWH(
-            w.tx * kTileSize, w.ty * kTileSize, kTileSize, kTileSize),
+          w.tx * kTileSize,
+          w.ty * kTileSize,
+          kTileSize,
+          kTileSize,
+        ),
         _wallPaint,
       );
     }

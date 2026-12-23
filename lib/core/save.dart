@@ -54,6 +54,19 @@ class LevelRecord {
   );
 }
 
+/// Movement styles a save can hold (P1-02-AK). Kept as strings so the save
+/// stays plain JSON; the game maps them onto `MoveStyle`.
+const kMoveStyles = {'classic', 'forgiving', 'steady'};
+
+/// Style a brand-new save starts in. P1-03-AK (owner decision 2,
+/// 2026-10-07): new players start in Steady. Existing saves keep the style
+/// they play now: [SaveData.fromJson] always passes the legacy
+/// `forgivingJumps` value, so this default only reaches fresh saves.
+const kDefaultMoveStyle = 'steady';
+
+String? validMoveStyle(Object? v) =>
+    v is String && kMoveStyles.contains(v) ? v : null;
+
 class SaveData {
   int coins;
   int feathers;
@@ -66,10 +79,27 @@ class SaveData {
   Set<String> ownedSpells; // AKP-4d spell slot (owner-confirmed 2026-07-25)
   String equippedSpell; // '' = no spell equipped
   String difficulty; // 'easy' | 'medium' | 'hard' (Stage 2, 2026-07-25)
-  bool
-  forgivingJumps; // full-height taps + queued second jump; classic is opt-out
+  /// 'classic' | 'forgiving' | 'steady'. Saves written before Steady carry
+  /// only the `forgivingJumps` bool; they load as Forgiving or Classic.
+  String moveStyle;
+
+  /// Any assisted style (full-height taps); Classic is the opt-out. Kept for
+  /// older callers and older readers of the JSON.
+  bool get forgivingJumps => moveStyle != 'classic';
+  set forgivingJumps(bool value) {
+    if (!value) {
+      moveStyle = 'classic';
+    } else if (moveStyle == 'classic') {
+      moveStyle = 'forgiving';
+    }
+  }
+
   Map<String, LevelRecord> levels; // level id (e.g. 'w1_l1') -> record
   bool tutorialSeen;
+
+  /// P1-12-AK: tutorial popups learned for good (TutorialVerb names).
+  /// Older builds ignore the key; a save without it starts empty.
+  Set<String> tipsSeen;
   bool legacyBonusGranted; // one-time coin gift for v1 dice-save owners
   String dailyBestDate; // dailyKey of the recorded daily best ('' = none)
   int dailyBestTimeMs; // best Daily Delve time for dailyBestDate (0 = none)
@@ -86,18 +116,28 @@ class SaveData {
     Set<String>? ownedSpells,
     this.equippedSpell = '',
     this.difficulty = 'medium',
-    this.forgivingJumps = true,
+    bool? forgivingJumps,
+    String? moveStyle,
     Map<String, LevelRecord>? levels,
     this.tutorialSeen = false,
+    Set<String>? tipsSeen,
     this.legacyBonusGranted = false,
     this.dailyBestDate = '',
     this.dailyBestTimeMs = 0,
-  }) : ownedWeapons = ownedWeapons ?? {'squire_blade'},
+  }) : moveStyle =
+           validMoveStyle(moveStyle) ??
+           switch (forgivingJumps) {
+             null => kDefaultMoveStyle,
+             true => 'forgiving',
+             false => 'classic',
+           },
+       ownedWeapons = ownedWeapons ?? {'squire_blade'},
        ownedSkins = ownedSkins ?? {'red'},
        skinKills = skinKills ?? {},
        ownedAbilities = ownedAbilities ?? {},
        ownedSpells = ownedSpells ?? {},
-       levels = levels ?? {};
+       levels = levels ?? {},
+       tipsSeen = tipsSeen ?? {};
 
   LevelRecord recordFor(String levelId) =>
       levels.putIfAbsent(levelId, LevelRecord.new);
@@ -116,8 +156,10 @@ class SaveData {
     'equippedSpell': equippedSpell,
     'difficulty': difficulty,
     'forgivingJumps': forgivingJumps,
+    'moveStyle': moveStyle,
     'levels': levels.map((k, v) => MapEntry(k, v.toJson())),
     'tutorialSeen': tutorialSeen,
+    'tipsSeen': tipsSeen.toList(),
     'legacyBonusGranted': legacyBonusGranted,
     'dailyBestDate': dailyBestDate,
     'dailyBestTimeMs': dailyBestTimeMs,
@@ -150,9 +192,11 @@ class SaveData {
       ownedSpells: ((j['ownedSpells'] as List?)?.cast<String>() ?? []).toSet(),
       equippedSpell: j['equippedSpell'] as String? ?? '',
       difficulty: j['difficulty'] as String? ?? 'medium',
+      // A save from before Steady keeps the style it was playing.
       forgivingJumps: j['forgivingJumps'] is bool
           ? j['forgivingJumps'] as bool
           : true,
+      moveStyle: validMoveStyle(j['moveStyle']),
       levels:
           (j['levels'] as Map?)?.map(
             (k, v) => MapEntry(
@@ -162,6 +206,10 @@ class SaveData {
           ) ??
           {},
       tutorialSeen: j['tutorialSeen'] as bool? ?? false,
+      tipsSeen: {
+        for (final v in (j['tipsSeen'] as List?) ?? const [])
+          if (v is String) v,
+      },
       legacyBonusGranted: j['legacyBonusGranted'] as bool? ?? false,
       dailyBestDate: j['dailyBestDate'] as String? ?? '',
       dailyBestTimeMs: (j['dailyBestTimeMs'] as num?)?.toInt() ?? 0,

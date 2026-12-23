@@ -29,6 +29,7 @@ class ItemsComponent extends PositionComponent
   double _coinClock = 0;
   static const _coinStep = 0.12; // s per frame, matches items/coin.png
   late SpriteAnimationTicker _feather;
+  ui.Image? _key; // P2-07-AK
 
   /// Frame index for a coin with [spinPhase] (cycles) at animation [clock].
   /// Pure so tests can pin the phase math.
@@ -82,6 +83,9 @@ class ItemsComponent extends PositionComponent
     );
     _coinFrames = [for (final f in coinAnim.frames) f.sprite];
     _feather = await anim('items/feather.png', 5, Vector2(15, 13), 0.14);
+    if (game.session.pickups.any((p) => p.kind == SpawnKind.key)) {
+      _key = await game.images.load('props/key.png');
+    }
     _apple = await game.images.load('items/apple.png');
     _chest = await game.images.load('items/chest.png');
     _door = await game.images.load('props/door.png');
@@ -199,6 +203,16 @@ class ItemsComponent extends PositionComponent
         _drawApple(canvas, p.x, p.y);
       } else if (p.kind == SpawnKind.heart) {
         _drawHeartPickup(canvas, p.x, p.y);
+      } else if (p.kind == SpawnKind.key) {
+        final key = _key;
+        if (key != null) {
+          canvas.drawImageRect(
+            key,
+            const ui.Rect.fromLTWH(0, 0, 16, 16),
+            ui.Rect.fromLTWH(p.x - 8, p.y - 8, 16, 16),
+            _paint,
+          );
+        }
       } else {
         _drawPos.setValues(p.x - 7.5, p.y - 6.5);
         featherSprite.render(canvas, position: _drawPos, size: _featherSize);

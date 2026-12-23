@@ -14,6 +14,7 @@ import '../meta/catalog.dart';
 import '../meta/economy.dart';
 import '../meta/progress_state.dart';
 import 'app_state.dart';
+import 'familiars.dart';
 
 const _bg = Color(0xFF141420);
 const _panel = Color(0xFF1E1E2E);
@@ -174,6 +175,7 @@ class _ShopScreenState extends State<ShopScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        const FamiliarButton(),
         for (final sk in kSkins)
           Builder(
             builder: (_) {

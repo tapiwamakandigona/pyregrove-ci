@@ -8,6 +8,8 @@ import 'package:flame/components.dart';
 import 'package:flame/sprite.dart';
 
 import '../ember_game.dart';
+import '../../meta/companions.dart';
+import '../../ui/familiars.dart';
 import '../player/player_core.dart';
 import '../swing_weight.dart';
 import '../tuning.dart';
@@ -29,6 +31,8 @@ class PlayerComponent extends PositionComponent
   SpriteAnimationTicker? _ticker;
   SpriteAnimationTicker? _weaponTicker;
   double _blinkClock = 0;
+  double _petOffset = -18;
+  double _petRise = 18;
 
   // AKP-3a: landing squash-and-stretch. Set from ember_game on the landed
   // event; decays here. Render-only — the body/hitbox never changes.
@@ -103,7 +107,9 @@ class PlayerComponent extends PositionComponent
     if (skin != 'red') {
       try {
         return await game.images.load('player/skins/$skin/$name.png');
-      } catch (_) {/* fall through to base */}
+      } catch (_) {
+        /* fall through to base */
+      }
     }
     try {
       return await game.images.load('player/body/$name.png');
@@ -113,27 +119,78 @@ class PlayerComponent extends PositionComponent
   }
 
   Future<SpriteAnimation> _load(
-      String name, int frames, Vector2 size, double stepTime,
-      {bool loop = true}) async {
+    String name,
+    int frames,
+    Vector2 size,
+    double stepTime, {
+    bool loop = true,
+  }) async {
     return SpriteAnimation.fromFrameData(
       await _sheet(name),
       SpriteAnimationData.sequenced(
-          amount: frames, stepTime: stepTime, textureSize: size, loop: loop),
+        amount: frames,
+        stepTime: stepTime,
+        textureSize: size,
+        loop: loop,
+      ),
     );
+  }
+
+  /// P1-07-AK: a one-frame pose cut from an existing sheet (the duck and
+  /// the slide reuse two low frames of the roll until the ART-02 pass draws
+  /// their own).
+  Future<SpriteAnimation> _loadPose(
+    String name,
+    int index,
+    Vector2 size,
+  ) async {
+    final sprite = Sprite(
+      await _sheet(name),
+      srcPosition: Vector2(size.x * index, 0),
+      srcSize: size,
+    );
+    return SpriteAnimation.spriteList([sprite], stepTime: 1, loop: false);
+  }
+
+  Future<SpriteAnimation?> _loadWeaponPose(
+    String name,
+    int index,
+    Vector2 size,
+  ) async {
+    final weaponId = game.session.loadout.weapon.id;
+    try {
+      final img = await game.images.load('player/weapons/$weaponId/$name.png');
+      final sprite = Sprite(
+        img,
+        srcPosition: Vector2(size.x * index, 0),
+        srcSize: size,
+      );
+      return SpriteAnimation.spriteList([sprite], stepTime: 1, loop: false);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// AKP-4a: equipped-weapon overlay animation, frame-for-frame parallel to
   /// the body animation. Null when the sheet is missing.
   Future<SpriteAnimation?> _loadWeapon(
-      String name, int frames, Vector2 size, double stepTime,
-      {bool loop = true}) async {
+    String name,
+    int frames,
+    Vector2 size,
+    double stepTime, {
+    bool loop = true,
+  }) async {
     final weaponId = game.session.loadout.weapon.id;
     try {
       final img = await game.images.load('player/weapons/$weaponId/$name.png');
       return SpriteAnimation.fromFrameData(
         img,
         SpriteAnimationData.sequenced(
-            amount: frames, stepTime: stepTime, textureSize: size, loop: loop),
+          amount: frames,
+          stepTime: stepTime,
+          textureSize: size,
+          loop: loop,
+        ),
       );
     } catch (_) {
       return null;
@@ -149,10 +206,21 @@ class PlayerComponent extends PositionComponent
       PlayerState.run: await _load('run', 6, s22, 0.09),
       PlayerState.jump: await _load('jump', 4, s22, 0.08, loop: false),
       PlayerState.fall: await _load('fall', 4, s22, 0.08, loop: false),
-      PlayerState.roll:
-          await _load('roll', 11, s22, kRollDuration / 11, loop: false),
+      PlayerState.roll: await _load(
+        'roll',
+        11,
+        s22,
+        kRollDuration / 11,
+        loop: false,
+      ),
       PlayerState.hurt: await _load('hit', 6, s22, 0.05, loop: false),
       PlayerState.dead: await _load('hit', 6, s22, 0.05, loop: false),
+      // P1-07-AK: roll frame 6 is the curled crouch, frame 5 the low lean.
+      PlayerState.duck: await _loadPose('roll', 6, s22),
+      PlayerState.slide: await _loadPose('roll', 5, s22),
+      // P2-01-AK: climbing reuses the run cycle, ticking only while the
+      // player moves on the ladder, until ART-02 draws a climb cycle.
+      PlayerState.climb: await _load('run', 6, s22, 0.11),
     };
     _attacks = [
       await _load('attack1', 10, s40, kAttackDuration / 10, loop: false),
@@ -168,10 +236,18 @@ class PlayerComponent extends PositionComponent
       PlayerState.roll: ('roll', 11, s22, kRollDuration / 11, false),
       PlayerState.hurt: ('hit', 6, s22, 0.05, false),
       PlayerState.dead: ('hit', 6, s22, 0.05, false),
+      PlayerState.climb: ('run', 6, s22, 0.11, true), // P2-01-AK
     }.entries) {
       final (name, frames, size, step, loop) = e.value;
       final anim = await _loadWeapon(name, frames, size, step, loop: loop);
       if (anim != null) _weaponAnims[e.key] = anim;
+    }
+    for (final (state, index) in [
+      (PlayerState.duck, 6),
+      (PlayerState.slide, 5),
+    ]) {
+      final anim = await _loadWeaponPose('roll', index, s22);
+      if (anim != null) _weaponAnims[state] = anim;
     }
     for (final (name, frames, step) in [
       ('attack1', 10, kAttackDuration / 10),
@@ -199,16 +275,32 @@ class PlayerComponent extends PositionComponent
   void update(double dt) {
     final core = game.session.player;
     _blinkClock += dt;
+    // Curve above the knight when changing sides, then settle behind them.
+    final attacking = core.state == PlayerState.attack;
+    final reach = attacking
+        ? 12.0
+        : 18.0 + math.min(7.0, core.body.vx.abs() * .04);
+    final ease = 1 - math.exp(-10 * dt);
+    _petOffset += (-core.facing * reach - _petOffset) * ease;
+    final rise = (attacking ? 24.0 : 18.0) + math.max(0, 13 - _petOffset.abs());
+    _petRise += (rise - _petRise) * ease;
     decaySquash(dt);
     if (core.state == PlayerState.attack) {
       final i = core.comboIndex.clamp(0, _attacks.length - 1);
-      _setAnim(_attacks[i],
-          i < _weaponAttacks.length ? _weaponAttacks[i] : null);
+      _setAnim(
+        _attacks[i],
+        i < _weaponAttacks.length ? _weaponAttacks[i] : null,
+      );
     } else {
       _setAnim(_anims[core.state]!, _weaponAnims[core.state]);
     }
-    _ticker?.update(dt);
-    _weaponTicker?.update(dt);
+    // The roll sheet is timed for kRollDuration; Steady's shorter dash
+    // (P1-02-AK) plays the same 11 frames faster so it never cuts off.
+    final rate = core.state == PlayerState.roll
+        ? kRollDuration / core.rollDuration
+        : (core.state == PlayerState.climb && core.body.vy == 0 ? 0.0 : 1.0);
+    _ticker?.update(dt * rate);
+    _weaponTicker?.update(dt * rate);
   }
 
   @override
@@ -216,6 +308,17 @@ class PlayerComponent extends PositionComponent
     final core = game.session.player;
     final ticker = _ticker;
     if (ticker == null) return;
+    final friend = companions.selected;
+    if (friend != null && !core.isDead) {
+      canvas.save();
+      canvas.translate(
+        (core.body.centerX + _petOffset).roundToDouble(),
+        (core.body.bottom - _petRise).roundToDouble(),
+      );
+      if (core.facing < 0) canvas.scale(-1, 1);
+      drawPet(canvas, friend, _blinkClock);
+      canvas.restore();
+    }
     // Blink during i-frames (skip every other 0.08s window).
     if (core.iFrames > 0 &&
         !core.isDead &&
@@ -268,8 +371,7 @@ class PlayerComponent extends PositionComponent
     // in front of the player, tinted per weapon special. This is the single
     // biggest "reads like AK" win in combat (docs/ak-parity-plan.md §3).
     if (core.state == PlayerState.attack) {
-      final progress =
-          (ticker.clock / ticker.totalDuration()).clamp(0.0, 1.0);
+      final progress = (ticker.clock / ticker.totalDuration()).clamp(0.0, 1.0);
       // The arc lives in the swing's middle 60%: wind-up and recovery bare.
       if (progress > 0.15 && progress < 0.75) {
         final swing = (progress - 0.15) / 0.6; // 0..1 across the arc
@@ -279,26 +381,29 @@ class PlayerComponent extends PositionComponent
         final up = core.comboIndex == 1;
         final start = up ? 0.9 - swing * 1.8 : -0.9 + swing * 1.8;
         _arcPaint
-          ..color = _specialTints[game.session.loadout.weapon.special] ??
+          ..color =
+              _specialTints[game.session.loadout.weapon.special] ??
               const ui.Color(0xE6F4EFE6)
-          ..strokeWidth = (core.comboIndex == 2 ? 3.0 : 2.0) +
+          ..strokeWidth =
+              (core.comboIndex == 2 ? 3.0 : 2.0) +
               arcStrokeBonus(swingWeightFor(game.session.loadout.weapon));
-        final center =
-            ui.Offset(b.centerX + radius * 0.35, b.centerY - 2);
+        final center = ui.Offset(b.centerX + radius * 0.35, b.centerY - 2);
         // B3 smear frame (FEEL-POLISH): during the fastest middle third of
         // the sweep, echo the arc slightly behind its lead edge — thicker
         // stroke, decayed alpha, white-shifted. One extra draw, zero
         // assets; the standard pixel-art speed read at this resolution.
         if (swing > 0.25 && swing < 0.85) {
-          final trail =
-              up ? 0.9 - (swing - 0.12) * 1.8 : -0.9 + (swing - 0.12) * 1.8;
+          final trail = up
+              ? 0.9 - (swing - 0.12) * 1.8
+              : -0.9 + (swing - 0.12) * 1.8;
           final lead = _arcPaint.color;
           _smearPaint
             ..color = ui.Color.fromARGB(
-                (lead.a * 255.0 * 0.55).round(),
-                ((lead.r * 255.0).round() + 255) ~/ 2,
-                ((lead.g * 255.0).round() + 255) ~/ 2,
-                ((lead.b * 255.0).round() + 255) ~/ 2)
+              (lead.a * 255.0 * 0.55).round(),
+              ((lead.r * 255.0).round() + 255) ~/ 2,
+              ((lead.g * 255.0).round() + 255) ~/ 2,
+              ((lead.b * 255.0).round() + 255) ~/ 2,
+            )
             ..strokeWidth = _arcPaint.strokeWidth + 1.5;
           canvas.drawArc(
             ui.Rect.fromCircle(center: center, radius: radius - 1),
