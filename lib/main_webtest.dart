@@ -41,6 +41,7 @@ import 'ui/level_select_screen.dart';
 import 'ui/settings_screen.dart';
 import 'ui/shop_screen.dart';
 import 'ui/title_screen.dart';
+import 'ui/bellkeeper.dart';
 
 /// Game-level event instrumentation: counts events that reach the component
 /// tree at all, so tests can tell "recognizer not attached" apart from
@@ -84,8 +85,20 @@ void main() {
         }
       }
     }
+    // Browser-only visual QA fixture. No disk save or billing access.
+    if (metaScreen == 'story') {
+      AppState.save
+        ..bellChapters = (int.tryParse(params['cleared'] ?? '') ?? 0).clamp(0, 5)
+        ..bellPip = params['pip'] == '1'
+        ..bellWhistle = params['whistle'] == '1';
+    }
     final screen = switch (metaScreen) {
       'select' => const LevelSelectScreen() as Widget,
+      'story' => Bellkeeper(
+        onSample: (sample) {
+          globalContext.setProperty('__bell'.toJS, sample.jsify());
+        },
+      ),
       'shop' => const ShopScreen(),
       'settings' => const SettingsScreen(),
       'credits' => const CreditsScreen(),

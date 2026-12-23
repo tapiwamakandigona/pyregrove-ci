@@ -9,6 +9,7 @@ import '../audio/audio_service.dart';
 import '../meta/economy.dart';
 import '../meta/progress_state.dart';
 import 'app_state.dart';
+import 'bellkeeper.dart';
 import 'familiars.dart';
 import 'game_screen.dart';
 import 'shop_screen.dart';
@@ -129,6 +130,27 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                       MaterialPageRoute(
                         builder: (_) => const LevelSelectScreen(trails: true),
                       ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
+              Card(
+                color: const Color(0xff432542),
+                child: ListTile(
+                  leading: const Icon(Icons.notifications_active, color: _gold),
+                  title: Text(
+                    'The Hollow Toll    /    ${save.bellChapters} of 5',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: _gold),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const Bellkeeper()),
                     );
                     if (mounted) setState(() {});
                   },

@@ -101,6 +101,9 @@ class SaveData {
   /// Older builds ignore the key; a save without it starts empty.
   Set<String> tipsSeen;
   bool legacyBonusGranted; // one-time coin gift for v1 dice-save owners
+  List<int> bellSparks = List.filled(5, 0);
+  int bellChapters;
+  bool bellPip, bellWhistle;
   String dailyBestDate; // dailyKey of the recorded daily best ('' = none)
   int dailyBestTimeMs; // best Daily Delve time for dailyBestDate (0 = none)
 
@@ -122,6 +125,9 @@ class SaveData {
     this.tutorialSeen = false,
     Set<String>? tipsSeen,
     this.legacyBonusGranted = false,
+    this.bellChapters = 0,
+    this.bellPip = false,
+    this.bellWhistle = false,
     this.dailyBestDate = '',
     this.dailyBestTimeMs = 0,
   }) : moveStyle =
@@ -161,6 +167,12 @@ class SaveData {
     'tutorialSeen': tutorialSeen,
     'tipsSeen': tipsSeen.toList(),
     'legacyBonusGranted': legacyBonusGranted,
+    if (bellChapters > 0) ...{
+      'bellChapters': bellChapters,
+      'bellSparks': bellSparks,
+      'bellPip': bellPip,
+      'bellWhistle': bellWhistle,
+    },
     'dailyBestDate': dailyBestDate,
     'dailyBestTimeMs': dailyBestTimeMs,
   };
@@ -173,47 +185,58 @@ class SaveData {
       return SaveData(coins: 250, legacyBonusGranted: true);
     }
     return SaveData(
-      coins: (j['coins'] as num?)?.toInt() ?? 0,
-      feathers: (j['feathers'] as num?)?.toInt() ?? 0,
-      ownedWeapons:
-          ((j['ownedWeapons'] as List?)?.cast<String>() ?? ['squire_blade'])
-              .toSet(),
-      equippedWeapon: j['equippedWeapon'] as String? ?? 'squire_blade',
-      ownedSkins: ((j['ownedSkins'] as List?)?.cast<String>() ?? ['red'])
-          .toSet(),
-      skinKills:
-          (j['skinKills'] as Map?)?.map(
-            (k, v) => MapEntry(k as String, (v as num).toInt()),
-          ) ??
-          {},
-      equippedSkin: j['equippedSkin'] as String? ?? 'red',
-      ownedAbilities: ((j['ownedAbilities'] as List?)?.cast<String>() ?? [])
-          .toSet(),
-      ownedSpells: ((j['ownedSpells'] as List?)?.cast<String>() ?? []).toSet(),
-      equippedSpell: j['equippedSpell'] as String? ?? '',
-      difficulty: j['difficulty'] as String? ?? 'medium',
-      // A save from before Steady keeps the style it was playing.
-      forgivingJumps: j['forgivingJumps'] is bool
-          ? j['forgivingJumps'] as bool
-          : true,
-      moveStyle: validMoveStyle(j['moveStyle']),
-      levels:
-          (j['levels'] as Map?)?.map(
-            (k, v) => MapEntry(
-              k as String,
-              LevelRecord.fromJson((v as Map).cast<String, dynamic>()),
-            ),
-          ) ??
-          {},
-      tutorialSeen: j['tutorialSeen'] as bool? ?? false,
-      tipsSeen: {
-        for (final v in (j['tipsSeen'] as List?) ?? const [])
-          if (v is String) v,
-      },
-      legacyBonusGranted: j['legacyBonusGranted'] as bool? ?? false,
-      dailyBestDate: j['dailyBestDate'] as String? ?? '',
-      dailyBestTimeMs: (j['dailyBestTimeMs'] as num?)?.toInt() ?? 0,
-    );
+        coins: (j['coins'] as num?)?.toInt() ?? 0,
+        feathers: (j['feathers'] as num?)?.toInt() ?? 0,
+        ownedWeapons:
+            ((j['ownedWeapons'] as List?)?.cast<String>() ?? ['squire_blade'])
+                .toSet(),
+        equippedWeapon: j['equippedWeapon'] as String? ?? 'squire_blade',
+        ownedSkins: ((j['ownedSkins'] as List?)?.cast<String>() ?? ['red'])
+            .toSet(),
+        skinKills:
+            (j['skinKills'] as Map?)?.map(
+              (k, v) => MapEntry(k as String, (v as num).toInt()),
+            ) ??
+            {},
+        equippedSkin: j['equippedSkin'] as String? ?? 'red',
+        ownedAbilities: ((j['ownedAbilities'] as List?)?.cast<String>() ?? [])
+            .toSet(),
+        ownedSpells: ((j['ownedSpells'] as List?)?.cast<String>() ?? [])
+            .toSet(),
+        equippedSpell: j['equippedSpell'] as String? ?? '',
+        difficulty: j['difficulty'] as String? ?? 'medium',
+        // A save from before Steady keeps the style it was playing.
+        forgivingJumps: j['forgivingJumps'] is bool
+            ? j['forgivingJumps'] as bool
+            : true,
+        moveStyle: validMoveStyle(j['moveStyle']),
+        levels:
+            (j['levels'] as Map?)?.map(
+              (k, v) => MapEntry(
+                k as String,
+                LevelRecord.fromJson((v as Map).cast<String, dynamic>()),
+              ),
+            ) ??
+            {},
+        tutorialSeen: j['tutorialSeen'] as bool? ?? false,
+        tipsSeen: {
+          for (final v in (j['tipsSeen'] as List?) ?? const [])
+            if (v is String) v,
+        },
+        legacyBonusGranted: j['legacyBonusGranted'] as bool? ?? false,
+        bellChapters: ((j['bellChapters'] as num?)?.toInt() ?? 0).clamp(0, 5),
+        bellPip: j['bellPip'] == true,
+        bellWhistle: j['bellWhistle'] == true,
+        dailyBestDate: j['dailyBestDate'] as String? ?? '',
+        dailyBestTimeMs: (j['dailyBestTimeMs'] as num?)?.toInt() ?? 0,
+      )
+      ..bellSparks = List.generate(5, (i) {
+        final counts = j['bellSparks'];
+        if (counts is List && i < counts.length && counts[i] is int) {
+          return (counts[i] as int).clamp(0, 3);
+        }
+        return 0;
+      });
   }
 }
 

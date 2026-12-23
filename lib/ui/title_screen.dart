@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../audio/audio_service.dart';
+import 'bellkeeper.dart';
 import '../meta/daily.dart';
 import '../meta/progress_state.dart';
 import '../version.dart';
@@ -231,6 +232,17 @@ class _TitleScreenState extends State<TitleScreen>
                             ),
                           ),
                           const SizedBox(height: 10),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xff432542),
+                              foregroundColor: const Color(0xffffd79a),
+                              minimumSize: const Size(220, 40),
+                            ),
+                            onPressed: () => _open(const Bellkeeper()),
+                            icon: const Icon(Icons.notifications_active),
+                            label: const Text('STORY   /   The Hollow Toll'),
+                          ),
+                          const SizedBox(height: 6),
                           // Daily Delve — deterministic daily remix. No streaks, no
                           // countdown copy: just today's level and today's best.
                           OutlinedButton(

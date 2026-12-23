@@ -109,6 +109,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('WORLD 1 — THE PYREGROVE'), findsOneWidget);
     expect(find.text(' 77   '), findsOneWidget); // wallet coins
+    // Story cards can put the boss beyond the initial lazy list cache.
+    await tester.drag(find.byType(ListView), const Offset(0, -140));
+    await tester.pumpAndSettle();
     expect(find.text('Grove Golem'), findsOneWidget);
     expect(find.text('Finish all five levels to face the Golem'),
         findsOneWidget);

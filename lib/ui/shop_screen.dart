@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, rootBundle;
 
 import '../audio/audio_service.dart';
+import 'bellkeeper.dart';
 import '../meta/catalog.dart';
 import '../meta/economy.dart';
 import '../meta/progress_state.dart';
@@ -175,6 +176,15 @@ class _ShopScreenState extends State<ShopScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        ListTile(
+          leading: const Icon(Icons.checkroom),
+          title: const Text('Bellkeeper • Try on outfits'),
+          subtitle: const Text('Earn Moonweave in The Hollow Toll'),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const Bellkeeper(gallery: true)),
+          ),
+        ),
         const FamiliarButton(),
         for (final sk in kSkins)
           Builder(
@@ -444,8 +454,8 @@ class _ShopCard extends StatelessWidget {
                               color: !canAfford
                                   ? const Color(0xFFD57C6A)
                                   : currency == Currency.coins
-                                      ? _gold
-                                      : Colors.white70,
+                                  ? _gold
+                                  : Colors.white70,
                               fontSize: 13,
                             ),
                           ),
@@ -467,8 +477,9 @@ class _ShopCard extends StatelessWidget {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: _green,
-                      disabledBackgroundColor: Colors.white
-                          .withValues(alpha: 0.06),
+                      disabledBackgroundColor: Colors.white.withValues(
+                        alpha: 0.06,
+                      ),
                       disabledForegroundColor: Colors.white54,
                       side: canAfford
                           ? null
