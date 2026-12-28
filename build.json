@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "source_commit": "d69ff1ac1fb9e96e7863c86acc8aad21d60b948e",
+  "package": "com.tsorostudios.pyregrove",
+  "version": "2.4.0",
+  "version_code": 241,
+  "upload_cert_sha256": "286c4760f1801269550fe40658e6255c96107713690d0e4353cbe76bccee8ffd",
+  "encrypted_sha256": "c1848e77fdebb815ecef972dd9997711c38e0b0f2c90caf85e3c5d31c8943648",
+  "parts": [
+    {
+      "file": "source.zip.cms.part-000",
+      "sha256": "63c74e94fc5d6190cb6d4808d4b2329d51fc9f12fc4401d5804ec0c7c5b0f201",
+      "bytes": 25165824
+    },
+    {
+      "file": "source.zip.cms.part-001",
+      "sha256": "209f5d5f26ccfbcae4fc42776846f5d21b4b56947c8301d4644b275ac08edae0",
+      "bytes": 25165824
+    },
+    {
+      "file": "source.zip.cms.part-002",
+      "sha256": "e9eb8d2e4e93b92f4cea8f651fd7f5a9b7a43bcdd45c6c6e55dee7f2b2a409e1",
+      "bytes": 25165824
+    },
+    {
+      "file": "source.zip.cms.part-003",
+      "sha256": "6ec9c15e4bea5d212f5dcd5d58639b0bbcfb62edf9ff6f60e3a681d125018b2a",
+      "bytes": 25165824
+    },
+    {
+      "file": "source.zip.cms.part-004",
+      "sha256": "9ed126b28d4926f91dd6532c49badc265c32c9700e73cca70b6eed5bc6ee9480",
+      "bytes": 4379966
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+/deliverables/
+/source/
+*.apk
+*.aab
+*.apks
+*.keystore
+*.jks
+*.p12
+*.key
+*.properties
+__pycache__/

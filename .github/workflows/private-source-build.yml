@@ -1,0 +1,62 @@
+name: Private source - signed Android
+on:
+  push:
+    branches: ["build/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: signed-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPECTED_CERT_SHA256: 286c4760f1801269550fe40658e6255c96107713690d0e4353cbe76bccee8ffd
+      EXPECTED_PACKAGE: com.tsorostudios.pyregrove
+      EXPECTED_ABIS: armeabi-v7a,arm64-v8a,x86,x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public tree and payload boundaries before loading secrets
+        run: |
+          python3 ci/check_public_tree.py
+          python3 -m unittest discover -s ci -p 'test_*.py' -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install public build toolchain
+        run: bash ci/install-godot.sh
+      - name: Build privately and verify the permanent upload certificate
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KEY_PROPERTIES_B64: ${{ secrets.KEY_PROPERTIES_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Even failed import/Gradle/test logs can contain source. Never print or upload them.
+          if ! bash ci/build-private.sh > "$RUNNER_TEMP/private-build.log" 2>&1; then
+            stage="$(cat "$RUNNER_TEMP/pyregrove-stage" 2>/dev/null || echo initialization)"
+            echo "::error::Private build failed at: $stage. Raw logs are deliberately not published. Reproduce in the private repo."
+            exit 1
+          fi
+          echo "PASS: tests, package/version, four ABIs, 16 KB alignment, signed AAB and APK upload-certificate checks."
+          cat deliverables/*.validation.json
+          cat deliverables/*.sha256
+      - name: Upload only verified signed deliverables
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyregrove-signed-android
+          path: |
+            deliverables/*.apk
+            deliverables/*.aab
+            deliverables/*.sha256
+            deliverables/*.validation.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Always remove private logs
+        if: always()
+        run: rm -f "$RUNNER_TEMP/private-build.log" "$RUNNER_TEMP/pyregrove-stage"
