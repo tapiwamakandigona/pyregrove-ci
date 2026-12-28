@@ -1,46 +1,55 @@
-# Pyregrove
+# Pyregrove public Android builder
 
-A crisp **pixel action-platformer** for Android. Fight through a cursed burning forest — slash beasts, loot chests, hunt secret rooms, and gear up in the shop. Apple-Knight-style loop, tighter feel, no ad spam.
+This repository's current build tree contains **build instructions, a public
+upload certificate and encrypted build inputs only**. Game source, the current
+handoff and Play listing belong in private `tapiwamakandigona/pyregrove`.
 
-**Tsoro Studios** · Flutter + Flame · **PRIVATE repo — the Android upload keystore + passwords are committed here (owner directive 2026-08-31) so any collaborator/AI can build signed releases. Never make this repo public.**
+Pushes to `main` and `build/**` run **Private source - signed Android**.
+The workflow restores the existing signing secrets, checks the permanent
+certificate, decrypts only temporary game inputs and runs:
 
-> **🎲 Looking for Emberdelve?** The dice roguelite is **live on Google Play worldwide** —
-> [**Emberdelve: Dice Roguelite**](https://play.google.com/store/apps/details?id=com.tsorostudios.emberdelve)
-> — its code lives on `legacy/dice-builder` in the old `tapiwamakandigona/emberdelve` repo.
->
-> **Lineage:** began 2026-07-24 as an "Emberdelve v2" rewrite → renamed **Emberwood** 2026-08-11 →
-> **moved to this repo and renamed Pyregrove** 2026-08-31 (owner-directed), new package
-> `com.tsorostudios.pyregrove`, fresh upload keystore (old alpha installs are a different
-> package + signer; they coexist, they don't upgrade in place). Prereleases alpha.8–.16
-> shipped from the old repo under the Emberwood name.
+1. Godot 4.8 import and Compatibility self-tests at two phone resolutions.
+2. Four-ABI AAB export, final signing and package/version/16 KB checks.
+3. Universal APK generation and an independent `apksigner` certificate check.
 
-## Start here (human or AI)
-1. `PROJECT.md` — goal, standing decisions, session-start ritual
-2. `features.json` — machine-readable definition of done
-3. `progress.md` — history; `checkpoints/` — phase gates
-4. `flutter pub get && flutter test` — environment up + test suite
+Successful runs publish **only** signed APK/AAB files, SHA-256 hashes and bounded
+validation JSON. Source, store content, signing files and raw build/test logs
+are never artifacts and never public log output, even when a build fails.
+Signing does not run on pull-request events; a same-repository `build/**` push
+provides the signed build for review.
 
-## Layout
-- `lib/game/` — Flame gameplay: player, enemies, levels, physics, HUD (`docs/architecture.md`)
-- `lib/meta/` — economy, shop catalog, progression (pure Dart, headless-tested)
-- `lib/ui/` — Flutter meta screens (title, level select, shop, settings)
-- `lib/core/` — seeded RNG, atomic save system
-- `lib/audio/` — music/SFX service
-- `assets/levels/` — ASCII level grids (unit-tested)
-- `docs/` — spec + architecture (`docs/spec.md` §7 Ethics is binding); `docs/legacy/` — dice-era docs
+## Signing
 
-## Build
-```
-flutter pub get
-flutter test        # full headless gate (levels, physics, economy, UI smoke)
-flutter build apk --release
-```
-GitHub Actions are billing-blocked on this private repo; CI runs on the public mirror
-`tapiwamakandigona/pyregrove-ci` (synced via `scripts/sync_public_ci.sh`, signing stripped).
-Signed release APK/AAB builds are made locally (`docs/release.md`); the signing config and
-the CI cert pin `EXPECTED_CERT_SHA256` are immutable.
+Existing repository Actions secrets:
+`UPLOAD_KEYSTORE_B64`, `KEY_PROPERTIES_B64`. No new token is required.
+The permanent upload-certificate SHA-256 is:
 
-## Licensing
-Code: see `LICENSE`. Art/audio: original or CC0 since the 2026-07-25 original-asset pass (policy allows CC0/CC-BY;
-nothing shipped currently requires attribution), cataloged in `PROVENANCE.md`; courtesy credits
-shipped in-app (`CREDITS.md` is a bundled asset rendered by the credits screen).
+`286c4760f1801269550fe40658e6255c96107713690d0e4353cbe76bccee8ffd`
+
+Never regenerate the key to solve a build failure. Ask the owner to check the
+existing repository secrets if the restore stage fails. A public failure reveals
+only its stage; reproduce private source failures in the private checkout.
+
+## Next build
+
+Start in the **private repo's `HANDOFF.md`**, not here. Follow its
+`docs/BUILD_WORKFLOW.md`: commit source/store/handoff privately, package tracked
+game inputs to this builder checkout, review the public diff, push a new
+`build/...` branch and record the green build link in the private handoff.
+`build.json.source_commit` identifies the private snapshot; ciphertext is split
+into sub-24 MiB parts for GitHub.
+
+## Pages and historical exposure
+
+GitHub Pages is served separately from **`gh-pages:/`** at
+<https://tapiwamakandigona.github.io/pyregrove-ci/>. This builder does not deploy,
+modify or delete that branch.
+
+Removing readable source/listing files from the current tree is **not a history
+purge**. Earlier commits, `sync/wild-trails-45`, old version tags and historical
+pull-request refs still expose older source and store materials. The retained
+Pages site also publishes an older compiled web game and its assets.
+No branches, tags or historical commits are deleted or rewritten here.
+No Play upload, repository merge or promotion happens automatically.
+An APK necessarily contains executable game code/assets; this is private source
+transport, not a reverse-engineering guarantee.
