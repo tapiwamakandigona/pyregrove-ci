@@ -26,7 +26,7 @@
     "contents": "read"
   },
   "concurrency": {
-    "group": "pyregrove-pinned-release-${{ github.ref }}",
+    "group": "pyregrove-pinned-${{ github.event_name }}-${{ inputs.target || 'both' }}-${{ github.ref }}",
     "cancel-in-progress": false
   },
   "jobs": {
