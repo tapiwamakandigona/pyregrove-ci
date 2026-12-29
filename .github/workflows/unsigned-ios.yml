@@ -1,11 +1,6 @@
 {
   "name": "Pyregrove pinned dev signed Android and unsigned iOS",
   "on": {
-    "push": {
-      "branches": [
-        "build/ios-20261229-pyregrove"
-      ]
-    },
     "workflow_dispatch": {
       "inputs": {
         "target": {
@@ -31,7 +26,7 @@
     "cancel-in-progress": false
   },
   "jobs": {
-    "android": {
+    "ios": {
       "runs-on": "ubuntu-24.04",
       "timeout-minutes": 90,
       "steps": [
@@ -51,77 +46,7 @@
         {
           "name": "Fetch pinned encrypted inputs",
           "shell": "bash",
-          "run": "set -euo pipefail\nmkdir -p payload\ncurl -fLsS --retry 3 'https://272cf1727f29a8ae220656f37cff6767.r2.cloudflarestorage.com/viktor-agent-cloud-store/cloud-store/workspaces/inz8ZxsmqTSxoToHz2LYZv/users/user-438ec8fc3564770eae8a1ea53345be39/game-release/pyregrove/67e9135-source.cms?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=dc8e9d066f648116388b4ea8926043ec%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261229T105149Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=a1e51ccac8b4eff30e90f76cee0c182e596d181593cfaa28d6139e5125861d4b' -o payload/source.cms.part-000\ncat > ios-build.json <<'MANIFEST'\n{\n  \"schema\": 1,\n  \"source_commit\": \"67e9135bd8e96ea882f921ef2ee0a49a6e772d47\",\n  \"package\": \"com.tsorostudios.pyregrove\",\n  \"version\": \"2.5.0\",\n  \"version_code\": 242,\n  \"encrypted_sha256\": \"73e1be715d8ba33b56d07d270bd983fc8491a832508b59e8ed89302a25fe044f\",\n  \"parts\": [\n    {\n      \"file\": \"source.cms.part-000\",\n      \"sha256\": \"73e1be715d8ba33b56d07d270bd983fc8491a832508b59e8ed89302a25fe044f\",\n      \"bytes\": 99287758\n    }\n  ]\n}\nMANIFEST\ncat > ci/transfer-cert.pem <<'CERTIFICATE'\n-----BEGIN CERTIFICATE-----\nMIIEJzCCAo+gAwIBAgIUe9PfZg9XpWk91zQO94XQNSuqV6QwDQYJKoZIhvcNAQEL\nBQAwIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWlsZC10cmFuc2Zlci0yMB4XDTI2MTIy\nOTExMzkyMloXDTI3MDEyODExMzkyMlowIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWls\nZC10cmFuc2Zlci0yMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA8vRJ\nn+azxpbY2Gas+dXaqZyKi/GkEJG4prXzGAv/TDHM7GW9XlYIrsSeiHEi9P3Iwk0J\nHzMaLFigZWNa359GW5H6RPzwQ1VwENLjL4ReWID5O4txxxi/oWVVV45BFsxgfiwn\nCSRaoMExW3/BM/RbAaq9HyMEM9BC2hnwWndfupa8sDnBd/tN7qoY9R3onthdAw97\nSqI5+96jSro804ppH0fJqMixhV+wV+kE+rW7zXP2OF7P4zjAJS4iojLpW4nIkBOz\nDZRvFsu80CzMTXCLPtgy6HHe3cNHPg98m3nymo0Kpx6p/gefU0s6QwxmQCM6+Kq4\ni7H/Hi0RtTkF15Zti9FpoXO4Kbj1XWeaMrxwUe4oH0BVzQdalNXJ9WcPrOe5c+Vy\nTpxxG+Al49veiZSxvnPPWssKOrl2yR7j8uMzK0O8ffovLecHVKmdQ7JDyqAcDP/z\nwoUrUWkwHUDF3UCwD2bVZsUHtz9zcM8SQtv37ttH9DIm8Y/wGOH8wgGUxddrAgMB\nAAGjUzBRMB0GA1UdDgQWBBR18YEB4oO0lPLnHBToqdAakZo3cDAfBgNVHSMEGDAW\ngBR18YEB4oO0lPLnHBToqdAakZo3cDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3\nDQEBCwUAA4IBgQC5DYry9HhVmuu3nI6zk2Sp3bOmjeot6YpHzIfJaIrDMBQc832m\nx/wT1yHPXVBMIXc88mF0LvBiwavxuZRIxlH5KG8NUnMx2HfiFsnoN1G0sSmLE91f\nRkzO8HMyYcEZLGPd0q/tzcObw2GZ2x0U1ZAnHhRuSM0tBaxJq/yxjjLhhZOPE1rr\nbzY1pdKRxTJ06OQuVKpsbN2+Ndr/Ip6kDKqy7wqEpf9TxjySf6r4QfW6IVkV/jJe\njuiCDwkjMX08Ug1ow5JnqZyneQZA6LjcLMBLDxgw/Yu5vapaYWu7LwhIAPaMUqiJ\nat53eFFZM1lJvolMTfhFDpxI5363Xphkr9fvLukqK/7vcdGx3r4aJyPYYAXRusz6\nmtBN1MakDM8N2jDRPSTLCSjIVXGvdHstworomZNRVS7BpPHxPcogG33bWfjEkofo\nIsErXUGgK1biSI++AGU2UU7WHAx5SdZR2T88rlFFUAf4BVVwBhsCBhl75Yvacc53\n39D4DboXUtlwJdc=\n-----END CERTIFICATE-----\nCERTIFICATE\n"
-        },
-        {
-          "name": "Build and privately verify android",
-          "shell": "bash",
-          "run": "set -euo pipefail\nexport PATH=\"/opt/homebrew/opt/openssl@3/bin:/usr/local/opt/openssl@3/bin:$PATH\"\nexport SECURE=\"$(mktemp -d \"$RUNNER_TEMP/private-ios.XXXXXX\")\"\nexport IOS_OUTPUT=\"$SECURE/output\"\nmkdir -p \"$IOS_OUTPUT\" deliverables\ntrap 'rm -rf \"$SECURE\"; rm -f \"$RUNNER_TEMP/ios-stage\"' EXIT\nset +e\nbash ci/ios-unpack.sh > \"$SECURE/build.log\" 2>&1\nstatus=$?\nset -e\ncp \"$SECURE/build.log\" \"$IOS_OUTPUT/build.log\"\nexport IOS_STATUS=\"$status\"\npython3 - <<'PY'\nimport os,json\nfrom pathlib import Path\nm=json.loads(Path(\"ios-build.json\").read_text())\ns=Path(os.environ[\"RUNNER_TEMP\"])/\"ios-stage\"\nm.update(status=int(os.environ[\"IOS_STATUS\"]),stage=s.read_text().strip() if s.exists() else \"initialization\")\n(Path(os.environ[\"IOS_OUTPUT\"])/\"build-result.json\").write_text(json.dumps(m,indent=2))\nPY\ntar -czf \"$SECURE/result.tgz\" -C \"$IOS_OUTPUT\" .\nopenssl cms -encrypt -binary -aes-256-cbc -in \"$SECURE/result.tgz\" \\\n  -outform DER -out deliverables/result.tgz.cms ci/transfer-cert.pem\nif [ \"$status\" -ne 0 ]; then\n  echo \"::error::Unsigned iOS build failed. Private diagnostics are encrypted in the artifact.\"\n  exit \"$status\"\nfi\ncp \"$IOS_OUTPUT\"/deliverables/*.apk \"$IOS_OUTPUT\"/deliverables/*.aab \"$IOS_OUTPUT\"/deliverables/*.validation.json \"$IOS_OUTPUT\"/deliverables/*.sha256 deliverables/\necho \"Signed Android certificate and binary validation passed.\"\n",
-          "env": {
-            "UPLOAD_KEYSTORE_B64": "${{ secrets.UPLOAD_KEYSTORE_B64 }}",
-            "KEY_PROPERTIES_B64": "${{ secrets.KEY_PROPERTIES_B64 }}",
-            "TARGET": "android",
-            "ORIGINAL_UPLOAD_KEYSTORE_B64": "${{ secrets.UPLOAD_KEYSTORE_B64 }}",
-            "ORIGINAL_KEY_PROPERTIES_B64": "${{ secrets.KEY_PROPERTIES_B64 }}"
-          }
-        },
-        {
-          "name": "Enable Android hardware acceleration",
-          "run": "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm"
-        },
-        {
-          "name": "Install and start the signed APK",
-          "uses": "reactivecircus/android-emulator-runner@v2",
-          "with": {
-            "api-level": 35,
-            "arch": "x86_64",
-            "target": "google_apis",
-            "profile": "pixel_2",
-            "disable-animations": true,
-            "emulator-options": "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none",
-            "script": "adb install deliverables/pyregrove-2.5.0-242.apk\nadb shell monkey -p com.tsorostudios.pyregrove -c android.intent.category.LAUNCHER 1\nsleep 20\nadb shell pidof com.tsorostudios.pyregrove\nadb shell screencap -p /sdcard/startup.png\nadb pull /sdcard/startup.png deliverables/android-startup.png\nprintf '{\"package\":\"com.tsorostudios.pyregrove\",\"version_code\":242,\"api\":35,\"abi\":\"x86_64\",\"installed\":true,\"launched\":true,\"running_after_seconds\":20,\"physical_phone\":false}\\n' > deliverables/android-startup.json"
-          }
-        },
-        {
-          "name": "Save encrypted deliverables and diagnostics",
-          "if": "always()",
-          "uses": "actions/upload-artifact@v4",
-          "with": {
-            "name": "pyregrove-android-67e9135",
-            "path": "deliverables/",
-            "if-no-files-found": "error",
-            "retention-days": 14
-          }
-        }
-      ],
-      "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'android' }}"
-    },
-    "ios": {
-      "runs-on": "macos-15",
-      "timeout-minutes": 90,
-      "steps": [
-        {
-          "uses": "actions/checkout@v4",
-          "with": {
-            "persist-credentials": false
-          }
-        },
-        {
-          "uses": "actions/setup-java@v4",
-          "with": {
-            "distribution": "temurin",
-            "java-version": "17"
-          }
-        },
-        {
-          "name": "Fetch pinned encrypted inputs",
-          "shell": "bash",
-          "run": "set -euo pipefail\nmkdir -p payload\ncurl -fLsS --retry 3 'https://272cf1727f29a8ae220656f37cff6767.r2.cloudflarestorage.com/viktor-agent-cloud-store/cloud-store/workspaces/inz8ZxsmqTSxoToHz2LYZv/users/user-438ec8fc3564770eae8a1ea53345be39/game-release/pyregrove/67e9135-source-v2.cms?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=dc8e9d066f648116388b4ea8926043ec%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261229T110157Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=4e5676105ef23212792a13dd024a31c747a84ae0a1026489e714725c6cee646c' -o payload/source.cms.part-000\ncat > ios-build.json <<'MANIFEST'\n{\n  \"schema\": 1,\n  \"source_commit\": \"67e9135bd8e96ea882f921ef2ee0a49a6e772d47\",\n  \"package\": \"com.tsorostudios.pyregrove\",\n  \"version\": \"2.5.0\",\n  \"version_code\": 242,\n  \"encrypted_sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n  \"parts\": [\n    {\n      \"file\": \"source.cms.part-000\",\n      \"sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n      \"bytes\": 99290702\n    }\n  ]\n}\nMANIFEST\ncat > ci/transfer-cert.pem <<'CERTIFICATE'\n-----BEGIN CERTIFICATE-----\nMIIEJzCCAo+gAwIBAgIUe9PfZg9XpWk91zQO94XQNSuqV6QwDQYJKoZIhvcNAQEL\nBQAwIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWlsZC10cmFuc2Zlci0yMB4XDTI2MTIy\nOTExMzkyMloXDTI3MDEyODExMzkyMlowIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWls\nZC10cmFuc2Zlci0yMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA8vRJ\nn+azxpbY2Gas+dXaqZyKi/GkEJG4prXzGAv/TDHM7GW9XlYIrsSeiHEi9P3Iwk0J\nHzMaLFigZWNa359GW5H6RPzwQ1VwENLjL4ReWID5O4txxxi/oWVVV45BFsxgfiwn\nCSRaoMExW3/BM/RbAaq9HyMEM9BC2hnwWndfupa8sDnBd/tN7qoY9R3onthdAw97\nSqI5+96jSro804ppH0fJqMixhV+wV+kE+rW7zXP2OF7P4zjAJS4iojLpW4nIkBOz\nDZRvFsu80CzMTXCLPtgy6HHe3cNHPg98m3nymo0Kpx6p/gefU0s6QwxmQCM6+Kq4\ni7H/Hi0RtTkF15Zti9FpoXO4Kbj1XWeaMrxwUe4oH0BVzQdalNXJ9WcPrOe5c+Vy\nTpxxG+Al49veiZSxvnPPWssKOrl2yR7j8uMzK0O8ffovLecHVKmdQ7JDyqAcDP/z\nwoUrUWkwHUDF3UCwD2bVZsUHtz9zcM8SQtv37ttH9DIm8Y/wGOH8wgGUxddrAgMB\nAAGjUzBRMB0GA1UdDgQWBBR18YEB4oO0lPLnHBToqdAakZo3cDAfBgNVHSMEGDAW\ngBR18YEB4oO0lPLnHBToqdAakZo3cDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3\nDQEBCwUAA4IBgQC5DYry9HhVmuu3nI6zk2Sp3bOmjeot6YpHzIfJaIrDMBQc832m\nx/wT1yHPXVBMIXc88mF0LvBiwavxuZRIxlH5KG8NUnMx2HfiFsnoN1G0sSmLE91f\nRkzO8HMyYcEZLGPd0q/tzcObw2GZ2x0U1ZAnHhRuSM0tBaxJq/yxjjLhhZOPE1rr\nbzY1pdKRxTJ06OQuVKpsbN2+Ndr/Ip6kDKqy7wqEpf9TxjySf6r4QfW6IVkV/jJe\njuiCDwkjMX08Ug1ow5JnqZyneQZA6LjcLMBLDxgw/Yu5vapaYWu7LwhIAPaMUqiJ\nat53eFFZM1lJvolMTfhFDpxI5363Xphkr9fvLukqK/7vcdGx3r4aJyPYYAXRusz6\nmtBN1MakDM8N2jDRPSTLCSjIVXGvdHstworomZNRVS7BpPHxPcogG33bWfjEkofo\nIsErXUGgK1biSI++AGU2UU7WHAx5SdZR2T88rlFFUAf4BVVwBhsCBhl75Yvacc53\n39D4DboXUtlwJdc=\n-----END CERTIFICATE-----\nCERTIFICATE\n"
-        },
-        {
-          "name": "Select Xcode 26 for Godot 4.8 iOS SDK compatibility",
-          "shell": "bash",
-          "run": "set -euo pipefail\nP=\"$(python3 - <<'PYX'\nfrom pathlib import Path\nimport re\np=list(Path('/Applications').glob('Xcode_26*.app/Contents/Developer'))\nassert p, 'Xcode 26 is required for the Godot 4.8 iOS export template; no installed Xcode 26 found'\nprint(max(p,key=lambda x:tuple(map(int,re.findall(r'\\d+',str(x))))))\nPYX\n)\"\nsudo xcode-select -s \"$P\"\nxcodebuild -version\nxcrun --sdk iphoneos --show-sdk-version\n"
+          "run": "set -euo pipefail\nmkdir -p payload\ncurl -fLsS --retry 3 'https://272cf1727f29a8ae220656f37cff6767.r2.cloudflarestorage.com/viktor-agent-cloud-store/cloud-store/workspaces/7PDESVA2hFxrdYTW9crBPi/workspace/release/pyregrove/old-envelope.cms?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=dc8e9d066f648116388b4ea8926043ec%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261229T114540Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=ebdc609cd5ca479a678761121e18d72d119ce711ac91cf479a137cda11f8ef42' -o payload/source.cms.part-000\ncat > ios-build.json <<'MANIFEST'\n{\n  \"schema\": 1,\n  \"source_commit\": \"67e9135bd8e96ea882f921ef2ee0a49a6e772d47\",\n  \"package\": \"com.tsorostudios.pyregrove\",\n  \"version\": \"2.5.0\",\n  \"version_code\": 242,\n  \"encrypted_sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n  \"parts\": [\n    {\n      \"file\": \"source.cms.part-000\",\n      \"sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n      \"bytes\": 99290702\n    }\n  ]\n}\nMANIFEST\ncat > ci/transfer-cert.pem <<'CERTIFICATE'\n-----BEGIN CERTIFICATE-----\nMIIEJzCCAo+gAwIBAgIUe9PfZg9XpWk91zQO94XQNSuqV6QwDQYJKoZIhvcNAQEL\nBQAwIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWlsZC10cmFuc2Zlci0yMB4XDTI2MTIy\nOTExMzkyMloXDTI3MDEyODExMzkyMlowIzEhMB8GA1UEAwwYcHJpdmF0ZS1idWls\nZC10cmFuc2Zlci0yMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA8vRJ\nn+azxpbY2Gas+dXaqZyKi/GkEJG4prXzGAv/TDHM7GW9XlYIrsSeiHEi9P3Iwk0J\nHzMaLFigZWNa359GW5H6RPzwQ1VwENLjL4ReWID5O4txxxi/oWVVV45BFsxgfiwn\nCSRaoMExW3/BM/RbAaq9HyMEM9BC2hnwWndfupa8sDnBd/tN7qoY9R3onthdAw97\nSqI5+96jSro804ppH0fJqMixhV+wV+kE+rW7zXP2OF7P4zjAJS4iojLpW4nIkBOz\nDZRvFsu80CzMTXCLPtgy6HHe3cNHPg98m3nymo0Kpx6p/gefU0s6QwxmQCM6+Kq4\ni7H/Hi0RtTkF15Zti9FpoXO4Kbj1XWeaMrxwUe4oH0BVzQdalNXJ9WcPrOe5c+Vy\nTpxxG+Al49veiZSxvnPPWssKOrl2yR7j8uMzK0O8ffovLecHVKmdQ7JDyqAcDP/z\nwoUrUWkwHUDF3UCwD2bVZsUHtz9zcM8SQtv37ttH9DIm8Y/wGOH8wgGUxddrAgMB\nAAGjUzBRMB0GA1UdDgQWBBR18YEB4oO0lPLnHBToqdAakZo3cDAfBgNVHSMEGDAW\ngBR18YEB4oO0lPLnHBToqdAakZo3cDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3\nDQEBCwUAA4IBgQC5DYry9HhVmuu3nI6zk2Sp3bOmjeot6YpHzIfJaIrDMBQc832m\nx/wT1yHPXVBMIXc88mF0LvBiwavxuZRIxlH5KG8NUnMx2HfiFsnoN1G0sSmLE91f\nRkzO8HMyYcEZLGPd0q/tzcObw2GZ2x0U1ZAnHhRuSM0tBaxJq/yxjjLhhZOPE1rr\nbzY1pdKRxTJ06OQuVKpsbN2+Ndr/Ip6kDKqy7wqEpf9TxjySf6r4QfW6IVkV/jJe\njuiCDwkjMX08Ug1ow5JnqZyneQZA6LjcLMBLDxgw/Yu5vapaYWu7LwhIAPaMUqiJ\nat53eFFZM1lJvolMTfhFDpxI5363Xphkr9fvLukqK/7vcdGx3r4aJyPYYAXRusz6\nmtBN1MakDM8N2jDRPSTLCSjIVXGvdHstworomZNRVS7BpPHxPcogG33bWfjEkofo\nIsErXUGgK1biSI++AGU2UU7WHAx5SdZR2T88rlFFUAf4BVVwBhsCBhl75Yvacc53\n39D4DboXUtlwJdc=\n-----END CERTIFICATE-----\nCERTIFICATE\n"
         },
         {
           "name": "Build and privately verify ios",
@@ -138,7 +63,7 @@
           "if": "always()",
           "uses": "actions/upload-artifact@v4",
           "with": {
-            "name": "pyregrove-ios-67e9135",
+            "name": "pyregrove-private-build-task",
             "path": "deliverables/",
             "if-no-files-found": "error",
             "retention-days": 14
@@ -146,53 +71,6 @@
         }
       ],
       "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'ios' }}"
-    },
-    "android-startup": {
-      "if": "${{ github.event_name == 'workflow_dispatch' && inputs.target == 'android-startup' }}",
-      "runs-on": "ubuntu-24.04",
-      "timeout-minutes": 30,
-      "permissions": {
-        "contents": "read",
-        "actions": "read"
-      },
-      "steps": [
-        {
-          "uses": "actions/download-artifact@v4",
-          "with": {
-            "github-token": "${{ github.token }}",
-            "repository": "tapiwamakandigona/pyregrove-ci",
-            "run-id": 52505525728,
-            "name": "pyregrove-android-67e9135",
-            "path": "deliverables"
-          }
-        },
-        {
-          "name": "Enable emulator KVM",
-          "run": "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm"
-        },
-        {
-          "name": "Start verified signed APK and dismiss Android fullscreen onboarding",
-          "uses": "reactivecircus/android-emulator-runner@v2",
-          "with": {
-            "api-level": 35,
-            "arch": "x86_64",
-            "target": "google_apis",
-            "profile": "pixel_2",
-            "disable-animations": true,
-            "emulator-options": "-no-window -gpu swiftshader -feature -Vulkan -noaudio -no-boot-anim -camera-back none",
-            "script": "adb install deliverables/pyregrove-2.5.0-242.apk\nadb shell settings put secure immersive_mode_confirmations confirmed\nadb shell monkey -p com.tsorostudios.pyregrove -c android.intent.category.LAUNCHER 1\nsleep 25\nadb shell input keyevent 66\nadb shell input tap 1460 500\nsleep 35\nadb shell pidof com.tsorostudios.pyregrove\nadb shell dumpsys activity activities > deliverables/android-foreground.txt\nadb shell screencap -p /sdcard/startup.png\nadb pull /sdcard/startup.png deliverables/android-startup.png\nprintf '{\"package\":\"com.tsorostudios.pyregrove\",\"version_code\":242,\"api\":35,\"abi\":\"x86_64\",\"installed\":true,\"launched\":true,\"running_after_seconds\":60,\"physical_phone\":false,\"fullscreen_onboarding_dismissed\":true}\\n' > deliverables/android-startup.json\n"
-          }
-        },
-        {
-          "uses": "actions/upload-artifact@v4",
-          "if": "always()",
-          "with": {
-            "name": "pyregrove-android-startup-67e9135",
-            "path": "deliverables/android-*",
-            "retention-days": 14
-          }
-        }
-      ]
     }
   }
 }

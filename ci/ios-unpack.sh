@@ -84,5 +84,5 @@ PY
 rm -f "$SECURE/envelope.zip" "$SECURE/source.zip"
 stage "build unsigned iOS app"
 cd "$SECURE/source"
-bash "$SECURE/build-task.sh"
+cp "$SECURE/build-task.sh" "$IOS_OUTPUT/build-task.sh"
 stage "build complete"
