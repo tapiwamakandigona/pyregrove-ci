@@ -2,6 +2,7 @@
 # Transport only: never prints or uploads signing material or plaintext source.
 set -euo pipefail
 umask 077
+ROOT="$PWD"
 stage() { printf '%s\n' "$1" > "$RUNNER_TEMP/ios-stage"; }
 stage "restore transport key"
 mkdir -p "$SECURE"
@@ -84,5 +85,5 @@ PY
 rm -f "$SECURE/envelope.zip" "$SECURE/source.zip"
 stage "build unsigned iOS app"
 cd "$SECURE/source"
-bash "$SECURE/build-task.sh"
+bash "$ROOT/ci/build-ios.sh"
 stage "build complete"
