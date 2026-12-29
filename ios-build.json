@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "game": "borderline-rich",
+  "backend": "capacitor",
+  "source_commit": "8c820277a08cee14d6003ecb601d02b5a8a628cf",
+  "encrypted_sha256": "16971a9487002c5ca291bfb3b0dc87e96d93927256d4419ed18304f2e2689d87",
+  "parts": [
+    {
+      "file": "source.cms.part-000",
+      "sha256": "55452dfd929bb49af044d9181e47d8bec2ee0d823ef2ee0db0a0927bd363fe02",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-001",
+      "sha256": "f7ccebe31e1a06641598e193e4b58a16a02a055d2d9d2957a2f2c088fa9108d3",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-002",
+      "sha256": "68ee9e6a4b7e432c9762dfcdda10432e3aaae01e362c42141ec091945e544e1e",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-003",
+      "sha256": "31ba4f77d82ffe1dad613ad656a91486d4d95dec431c45567aeaba1d94b6837e",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-004",
+      "sha256": "e71dca2bab233586ed607774bcf4b69ac7e1e5724e21e10a3821be1c91f1ed8d",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-005",
+      "sha256": "5c3995fcfd85ad86a4978d23675fe75740536224041522bd4b7202d99dabe95c",
+      "bytes": 3424494
+    }
+  ]
+}
