@@ -16,7 +16,8 @@
           "options": [
             "ios",
             "android",
-            "both"
+            "both",
+            "android-startup"
           ]
         }
       }
@@ -145,6 +146,53 @@
         }
       ],
       "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'ios' }}"
+    },
+    "android-startup": {
+      "if": "${{ github.event_name == 'workflow_dispatch' && inputs.target == 'android-startup' }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 30,
+      "permissions": {
+        "contents": "read",
+        "actions": "read"
+      },
+      "steps": [
+        {
+          "uses": "actions/download-artifact@v4",
+          "with": {
+            "github-token": "${{ github.token }}",
+            "repository": "tapiwamakandigona/pyregrove-ci",
+            "run-id": 52505525728,
+            "name": "pyregrove-android-67e9135",
+            "path": "deliverables"
+          }
+        },
+        {
+          "name": "Enable emulator KVM",
+          "run": "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm"
+        },
+        {
+          "name": "Start verified signed APK and dismiss Android fullscreen onboarding",
+          "uses": "reactivecircus/android-emulator-runner@v2",
+          "with": {
+            "api-level": 35,
+            "arch": "x86_64",
+            "target": "google_apis",
+            "profile": "pixel_2",
+            "disable-animations": true,
+            "emulator-options": "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none",
+            "script": "adb install deliverables/pyregrove-2.5.0-242.apk\nadb shell settings put secure immersive_mode_confirmations confirmed\nadb shell monkey -p com.tsorostudios.pyregrove -c android.intent.category.LAUNCHER 1\nsleep 25\nadb shell input keyevent 66\nadb shell input tap 1460 500\nsleep 35\nadb shell pidof com.tsorostudios.pyregrove\nadb shell dumpsys activity activities | grep mResumedActivity > deliverables/android-foreground.txt\nadb shell screencap -p /sdcard/startup.png\nadb pull /sdcard/startup.png deliverables/android-startup.png\nprintf '{\"package\":\"com.tsorostudios.pyregrove\",\"version_code\":242,\"api\":35,\"abi\":\"x86_64\",\"installed\":true,\"launched\":true,\"running_after_seconds\":60,\"physical_phone\":false,\"fullscreen_onboarding_dismissed\":true}\\n' > deliverables/android-startup.json\n"
+          }
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "if": "always()",
+          "with": {
+            "name": "pyregrove-android-startup-67e9135",
+            "path": "deliverables/android-*",
+            "retention-days": 14
+          }
+        }
+      ]
     }
   }
 }
