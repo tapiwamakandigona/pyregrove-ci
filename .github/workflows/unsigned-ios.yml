@@ -6,7 +6,21 @@
         "build/ios-20261229-pyregrove"
       ]
     },
-    "workflow_dispatch": {}
+    "workflow_dispatch": {
+      "inputs": {
+        "target": {
+          "description": "Platform to build",
+          "required": true,
+          "default": "ios",
+          "type": "choice",
+          "options": [
+            "ios",
+            "android",
+            "both"
+          ]
+        }
+      }
+    }
   },
   "permissions": {
     "contents": "read"
@@ -78,7 +92,8 @@
             "retention-days": 14
           }
         }
-      ]
+      ],
+      "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'android' }}"
     },
     "ios": {
       "runs-on": "macos-15",
@@ -100,7 +115,7 @@
         {
           "name": "Fetch pinned encrypted inputs",
           "shell": "bash",
-          "run": "set -euo pipefail\nmkdir -p payload\ncurl -fLsS --retry 3 'https://272cf1727f29a8ae220656f37cff6767.r2.cloudflarestorage.com/viktor-agent-cloud-store/cloud-store/workspaces/inz8ZxsmqTSxoToHz2LYZv/users/user-438ec8fc3564770eae8a1ea53345be39/game-release/pyregrove/67e9135-source.cms?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=dc8e9d066f648116388b4ea8926043ec%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261229T105149Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=a1e51ccac8b4eff30e90f76cee0c182e596d181593cfaa28d6139e5125861d4b' -o payload/source.cms.part-000\ncat > ios-build.json <<'MANIFEST'\n{\n  \"schema\": 1,\n  \"source_commit\": \"67e9135bd8e96ea882f921ef2ee0a49a6e772d47\",\n  \"package\": \"com.tsorostudios.pyregrove\",\n  \"version\": \"2.5.0\",\n  \"version_code\": 242,\n  \"encrypted_sha256\": \"73e1be715d8ba33b56d07d270bd983fc8491a832508b59e8ed89302a25fe044f\",\n  \"parts\": [\n    {\n      \"file\": \"source.cms.part-000\",\n      \"sha256\": \"73e1be715d8ba33b56d07d270bd983fc8491a832508b59e8ed89302a25fe044f\",\n      \"bytes\": 99287758\n    }\n  ]\n}\nMANIFEST\ncat > ci/transfer-cert.pem <<'CERTIFICATE'\n-----BEGIN CERTIFICATE-----\nMIIDJTCCAg2gAwIBAgIUBfJQaigWu0teCu7zqC0723m7Tv8wDQYJKoZIhvcNAQEL\nBQAwIjEgMB4GA1UEAwwXcHJpdmF0ZS1idWlsZC10cmFuc3BvcnQwHhcNMjYxMjI5\nMTA1MTM0WhcNMjcwMTAxMTA1MTM0WjAiMSAwHgYDVQQDDBdwcml2YXRlLWJ1aWxk\nLXRyYW5zcG9ydDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALpAA9ow\nKuRBEGi//3Lcw8ivVgTJxk/gAEQTLvWEUM4aVj5PLfTGKjaJfMDL6Z0qZW41vsp/\ndbbg7sqXtPZIU/QxKUbbb0qKnLdRFd7LI0pduljenqtttc+WgqwAgflkYsrJL6HD\n7liBWMmS90loGHRYwGONugXOTuObt1OkLKtdtu6HV/t1JWXbeCCmpwqnbetEoHmD\nSCdjiclXYpypdRUm5l2OiecpHHuJ4hIBGFl04CHnr6IbtaBvCCdbjHwzqWLaN/bZ\nDVZgIeB8REYtg7rHRhukeczbthrnxcDlsRZKMucEkMZqpAOe+VpE4Jp4BXeEo5ix\n2jg6CbIMef7VLxMCAwEAAaNTMFEwHQYDVR0OBBYEFOV31JwXg+rER9AZ3GM68WBl\nn88YMB8GA1UdIwQYMBaAFOV31JwXg+rER9AZ3GM68WBln88YMA8GA1UdEwEB/wQF\nMAMBAf8wDQYJKoZIhvcNAQELBQADggEBACfPT+/EJo/+7jkoHiQ4EDcdHjyvQjey\n4WawOVVIZrkSxpwK87aQ0/QtMMgb4l0X/UGDNiu1fj3clL0qz0Gc23biy7udg/QL\naYKo7E2yaS1q39wvBNadZWvE+zZqBDuArDeDNt2/IsQA9pqunE8ei+n10znloczM\nSmivfpCIKUX0ciAtQCHYMKAufi0O3sN+VGeBgf4V8Djm0Kcu7TF/AYt5oNCLLnFh\nqt6Rz6PBi6DRlLMGo6+5M+8DeDAIObGmXlSyzYf7bfZMQl6mpdfxb22QzAFIEBSo\nIHuCgtMuzfeBhzNrsAZvRIRi/NAhfQOAqQ58D+iPtqpvYy38EIsA+BM=\n-----END CERTIFICATE-----\nCERTIFICATE\n"
+          "run": "set -euo pipefail\nmkdir -p payload\ncurl -fLsS --retry 3 'https://272cf1727f29a8ae220656f37cff6767.r2.cloudflarestorage.com/viktor-agent-cloud-store/cloud-store/workspaces/inz8ZxsmqTSxoToHz2LYZv/users/user-438ec8fc3564770eae8a1ea53345be39/game-release/pyregrove/67e9135-source-v2.cms?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=dc8e9d066f648116388b4ea8926043ec%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261229T110157Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=4e5676105ef23212792a13dd024a31c747a84ae0a1026489e714725c6cee646c' -o payload/source.cms.part-000\ncat > ios-build.json <<'MANIFEST'\n{\n  \"schema\": 1,\n  \"source_commit\": \"67e9135bd8e96ea882f921ef2ee0a49a6e772d47\",\n  \"package\": \"com.tsorostudios.pyregrove\",\n  \"version\": \"2.5.0\",\n  \"version_code\": 242,\n  \"encrypted_sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n  \"parts\": [\n    {\n      \"file\": \"source.cms.part-000\",\n      \"sha256\": \"22acea0f3b49b3cd54c9a6d93eca70339efb26c2ea58edf3421509115cfb2898\",\n      \"bytes\": 99290702\n    }\n  ]\n}\nMANIFEST\ncat > ci/transfer-cert.pem <<'CERTIFICATE'\n-----BEGIN CERTIFICATE-----\nMIIDJTCCAg2gAwIBAgIUBfJQaigWu0teCu7zqC0723m7Tv8wDQYJKoZIhvcNAQEL\nBQAwIjEgMB4GA1UEAwwXcHJpdmF0ZS1idWlsZC10cmFuc3BvcnQwHhcNMjYxMjI5\nMTA1MTM0WhcNMjcwMTAxMTA1MTM0WjAiMSAwHgYDVQQDDBdwcml2YXRlLWJ1aWxk\nLXRyYW5zcG9ydDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALpAA9ow\nKuRBEGi//3Lcw8ivVgTJxk/gAEQTLvWEUM4aVj5PLfTGKjaJfMDL6Z0qZW41vsp/\ndbbg7sqXtPZIU/QxKUbbb0qKnLdRFd7LI0pduljenqtttc+WgqwAgflkYsrJL6HD\n7liBWMmS90loGHRYwGONugXOTuObt1OkLKtdtu6HV/t1JWXbeCCmpwqnbetEoHmD\nSCdjiclXYpypdRUm5l2OiecpHHuJ4hIBGFl04CHnr6IbtaBvCCdbjHwzqWLaN/bZ\nDVZgIeB8REYtg7rHRhukeczbthrnxcDlsRZKMucEkMZqpAOe+VpE4Jp4BXeEo5ix\n2jg6CbIMef7VLxMCAwEAAaNTMFEwHQYDVR0OBBYEFOV31JwXg+rER9AZ3GM68WBl\nn88YMB8GA1UdIwQYMBaAFOV31JwXg+rER9AZ3GM68WBln88YMA8GA1UdEwEB/wQF\nMAMBAf8wDQYJKoZIhvcNAQELBQADggEBACfPT+/EJo/+7jkoHiQ4EDcdHjyvQjey\n4WawOVVIZrkSxpwK87aQ0/QtMMgb4l0X/UGDNiu1fj3clL0qz0Gc23biy7udg/QL\naYKo7E2yaS1q39wvBNadZWvE+zZqBDuArDeDNt2/IsQA9pqunE8ei+n10znloczM\nSmivfpCIKUX0ciAtQCHYMKAufi0O3sN+VGeBgf4V8Djm0Kcu7TF/AYt5oNCLLnFh\nqt6Rz6PBi6DRlLMGo6+5M+8DeDAIObGmXlSyzYf7bfZMQl6mpdfxb22QzAFIEBSo\nIHuCgtMuzfeBhzNrsAZvRIRi/NAhfQOAqQ58D+iPtqpvYy38EIsA+BM=\n-----END CERTIFICATE-----\nCERTIFICATE\n"
         },
         {
           "name": "Build and privately verify ios",
@@ -123,7 +138,8 @@
             "retention-days": 14
           }
         }
-      ]
+      ],
+      "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'ios' }}"
     }
   }
 }
