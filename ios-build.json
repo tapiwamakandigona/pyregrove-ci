@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "game": "emberdelve-private",
+  "backend": "flutter",
+  "source_commit": "6ee92008c8f9777c313181cb9ae034aa6d6704d2",
+  "encrypted_sha256": "adfba8cca711103b3a61ff00925660e60f5dbfcd5296e0dc22afdc82989c0d3a",
+  "parts": [
+    {
+      "file": "source.cms.part-000",
+      "sha256": "ed868895e487c6510c6b7f458f2531df7c9513e8cbdedaae574d1e7d0cea6f9d",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-001",
+      "sha256": "2feb8dfbddc8bf29394ead12ff355c7272ed0daaaeb30f1fadd6a9761ed0bb34",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-002",
+      "sha256": "817033f703169e039ddc58eb3b0c2854a6bf790fdb7e182891547138dc83aae2",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-003",
+      "sha256": "364b96c7357da465eb5ae00d325eb98606c4352f02a178cca9c7d2431a849a53",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-004",
+      "sha256": "4d68df9d8fc552145be034bab7e77d75befd31ff9b9143352a8aa33dc8c2c855",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-005",
+      "sha256": "d7dbd923a8fbc33a39670c0cce6cebf890d697126fa8f0bdf4fd7038dd3094ea",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-006",
+      "sha256": "a9ac2555986e0ec24073f35183d2fd86f33e61a5cacfbcaa3da53f328ed26740",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-007",
+      "sha256": "5ba6e2dfa478e7cbdec722fa0ddbaa2486e14dfb296d1cd4072e90dccb5c38dd",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-008",
+      "sha256": "f240ed30e4a4e709917ad5e451821bfa2fea3970914329f30994be481da951ee",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-009",
+      "sha256": "63d7ff49e1e50c8941d379d988c200883e5b60767a82ebf5f0e8a8fe61141150",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-010",
+      "sha256": "756ab35e39c3b3205415e60b913186d5ede5afdf7f32ed1e8e3ba8a1ab0053ef",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-011",
+      "sha256": "6e0b9eec2a8855bf5ddb04e124914604b9ea1bd659413458e77ea312f7a7874b",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-012",
+      "sha256": "92ee0ac296d072f6342de7e8ddd96dd93c8979696e2e1f6f52d69e3b0c3c0e2f",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-013",
+      "sha256": "8dc4856a7886ded3cfc9e451084c8cae3a6dabbb36f7ab46e6371aefea3facd4",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-014",
+      "sha256": "07a2bf6413805badb47835a8586251f022b23ac21d3ef98cac86499a13a9e241",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-015",
+      "sha256": "3d5deda362be3a7a8409d875d6908e79188a595d1fc178afb76f53cad04923e5",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-016",
+      "sha256": "bfb1954b252651dddc15ef9f719197f95a5944804d99f97ea9a44f44aaf5bbdb",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-017",
+      "sha256": "685011c951e5988ab577e7c2d05c0340dfab65108ffe6d7b29629ce986aac2df",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-018",
+      "sha256": "2070b1a656882ed49efd1c7650b1c0be5ad7a12fa926d46ed46d6d2fb923abff",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-019",
+      "sha256": "ac25da992ac94e5b4090b25b08c9bf5be2f9f63be3e8db3885d53432ab656044",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-020",
+      "sha256": "bea489e71443054f93f7e9781c9ddf08c840a9fca5a4bb5dee0a50ff7825c9f0",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-021",
+      "sha256": "134dbadf052559ac46b9c004eca61097b3c3ff5920125177c7b5faaf1610d8c9",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-022",
+      "sha256": "7e9bbc06c7c94511e79c30cb77d94c3894e5ebc54e85d51791e09bf0e33c1d53",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-023",
+      "sha256": "cff39601732f2ae9bdc3765d32655ec599c534cdac2341bfc93351cc287c94a7",
+      "bytes": 4178334
+    }
+  ]
+}
