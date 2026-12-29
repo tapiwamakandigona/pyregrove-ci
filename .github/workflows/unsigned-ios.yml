@@ -1,0 +1,60 @@
+{
+  "name": "Pyregrove 2.5.0 243 unsigned iOS",
+  "on": {
+    "push": {
+      "branches": [
+        "build/ios-pyregrove-243"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "ios": {
+      "runs-on": "macos-26",
+      "timeout-minutes": 90,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-java@v4",
+          "with": {
+            "distribution": "temurin",
+            "java-version": "17"
+          }
+        },
+        {
+          "name": "Select Xcode 26 for Godot 4.8 iOS SDK compatibility",
+          "shell": "bash",
+          "run": "set -euo pipefail\nP=\"$(python3 - <<'PYX'\nfrom pathlib import Path\nimport re\np=list(Path('/Applications').glob('Xcode_26*.app/Contents/Developer'))\nassert p, 'Xcode 26 is required for the Godot 4.8 iOS export template; no installed Xcode 26 found'\nprint(max(p,key=lambda x:tuple(map(int,re.findall(r'\\d+',str(x))))))\nPYX\n)\"\nsudo xcode-select -s \"$P\"\nxcodebuild -version\nxcrun --sdk iphoneos --show-sdk-version\n"
+        },
+        {
+          "name": "Build and privately verify ios",
+          "shell": "bash",
+          "run": "set -euo pipefail\nexport PATH=\"/opt/homebrew/opt/openssl@3/bin:/usr/local/opt/openssl@3/bin:$PATH\"\nexport SECURE=\"$(mktemp -d \"$RUNNER_TEMP/private-ios.XXXXXX\")\"\nexport IOS_OUTPUT=\"$SECURE/output\"\nmkdir -p \"$IOS_OUTPUT\" deliverables\ntrap 'rm -rf \"$SECURE\"; rm -f \"$RUNNER_TEMP/ios-stage\"' EXIT\nset +e\nbash ci/ios-unpack.sh > \"$SECURE/build.log\" 2>&1\nstatus=$?\nset -e\ncp \"$SECURE/build.log\" \"$IOS_OUTPUT/build.log\"\nexport IOS_STATUS=\"$status\"\npython3 - <<'PY'\nimport os,json\nfrom pathlib import Path\nm=json.loads(Path(\"ios-build.json\").read_text())\ns=Path(os.environ[\"RUNNER_TEMP\"])/\"ios-stage\"\nm.update(status=int(os.environ[\"IOS_STATUS\"]),stage=s.read_text().strip() if s.exists() else \"initialization\")\n(Path(os.environ[\"IOS_OUTPUT\"])/\"build-result.json\").write_text(json.dumps(m,indent=2))\nPY\n[ ! -f \"$IOS_OUTPUT/pyregrove-2.5.0-243-unsigned.ipa\" ] || cp \"$IOS_OUTPUT/\"*.ipa deliverables/\nrm -f \"$IOS_OUTPUT/\"*.ipa\ntar -czf \"$SECURE/result.tgz\" -C \"$IOS_OUTPUT\" .\nopenssl cms -encrypt -binary -aes-256-cbc -in \"$SECURE/result.tgz\" \\\n  -outform DER -out deliverables/result.tgz.cms ci/transfer-cert.pem\nif [ \"$status\" -ne 0 ]; then\n  echo \"::error::Unsigned iOS build failed. Private diagnostics are encrypted in the artifact.\"\n  exit \"$status\"\nfi\necho \"Unsigned iOS build passed. The encrypted artifact contains the unsigned IPA and verification.\"\n",
+          "env": {
+            "UPLOAD_KEYSTORE_B64": "${{ secrets.UPLOAD_KEYSTORE_B64 }}",
+            "KEY_PROPERTIES_B64": "${{ secrets.KEY_PROPERTIES_B64 }}",
+            "TARGET": "ios"
+          }
+        },
+        {
+          "name": "Save encrypted deliverables and diagnostics",
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "pyregrove-ios-bc48d52e-243",
+            "path": "deliverables/",
+            "if-no-files-found": "error",
+            "retention-days": 14
+          }
+        }
+      ]
+    }
+  }
+}
