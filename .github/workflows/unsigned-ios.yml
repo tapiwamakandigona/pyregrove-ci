@@ -92,7 +92,7 @@
       "if": "${{ github.event_name != 'workflow_dispatch' || inputs.target == 'both' || inputs.target == 'android' }}"
     },
     "ios": {
-      "runs-on": "macos-15",
+      "runs-on": "macos-26",
       "timeout-minutes": 90,
       "steps": [
         {
