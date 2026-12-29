@@ -5,6 +5,15 @@
       "branches": [
         "build/ios-pyregrove-243"
       ]
+    },
+    "workflow_dispatch": {
+      "inputs": {
+        "restore_android": {
+          "type": "boolean",
+          "default": false,
+          "description": "Revalidate and restore the existing signed Android downloads"
+        }
+      }
     }
   },
   "permissions": {
@@ -12,7 +21,7 @@
   },
   "jobs": {
     "ios": {
-      "runs-on": "macos-15",
+      "runs-on": "macos-15-intel",
       "timeout-minutes": 90,
       "steps": [
         {
@@ -79,7 +88,8 @@
             "if-no-files-found": "error"
           }
         }
-      ]
+      ],
+      "if": "github.event_name == 'workflow_dispatch' && inputs.restore_android"
     }
   }
 }
