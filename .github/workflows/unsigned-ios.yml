@@ -1,5 +1,5 @@
 {
-  "name": "Unsigned iOS private source",
+  "name": "Unsigned Emberdelve iOS pinned cefc2235",
   "on": {
     "push": {
       "branches": [
@@ -17,7 +17,7 @@
   },
   "jobs": {
     "ios": {
-      "runs-on": "macos-15",
+      "runs-on": "macos-15-intel",
       "timeout-minutes": 90,
       "steps": [
         {
