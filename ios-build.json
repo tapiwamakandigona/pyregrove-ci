@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "game": "fps-arena-aftermath",
+  "backend": "godot",
+  "source_commit": "f2761f5eb25a0887e786858187aa19468fea1a2e",
+  "encrypted_sha256": "a984336c17cff8d5b735c5d229cf843855862d28dea929743e2480c373652b08",
+  "parts": [
+    {
+      "file": "source.cms.part-000",
+      "sha256": "b3bac075d64e0071a40d568fd6e8d2f231244ae57b2fa7c76315bee3e751b09b",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-001",
+      "sha256": "aea34f2917b952f88dfd24a2e9eebe63ad3ae6b2a77044dc8d19dbc1c95bd3b1",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-002",
+      "sha256": "9d7eebf47689821f4638a5e9ccc6a9a4918e53408cbe03c17a58bdc7f756b60c",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-003",
+      "sha256": "f2783352aee06c67596b20a5309aa926117cb6dd69efb08b92582bdf2f6bd1d7",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-004",
+      "sha256": "1c48f5006ea5bd927d59c96a3dc91df918e5b69fe8e789c97174b628ff4e8e34",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-005",
+      "sha256": "6679fa6d2896d75308d23ea0072f19c3c49388665da0a388dfebcf89d001e4cf",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-006",
+      "sha256": "468fb66cce869e3520eaa8cf6e73688991d1cd4899ba3b06a6f47581bceea036",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-007",
+      "sha256": "19ec631429d51235419b9cec144cab55a75bfe5a6aada3b2b0f9030d452c4b48",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-008",
+      "sha256": "dc40fcec6ada63ce26fb464d78667b699a08395c68ac92a87394c0e236760b38",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-009",
+      "sha256": "c78b24624a7a1f3186d4b20a15ac5c7396328bd8812d4affca1604f4c04d2c1c",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-010",
+      "sha256": "0c35ebe1de11cc3721b1d1f2069610800ac83f7f354e2b1e3a5de110e62deb26",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-011",
+      "sha256": "bade48651c16e53471ad8f306a48ebf13049d89a1eb30b4f3fa2e633a8f981ff",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-012",
+      "sha256": "7b12d3b63aa4fb8b4467ce0d46e7900ce71b2e2ee474337eebaed61a982d9f42",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-013",
+      "sha256": "944b6b1ec36a003b47ffdc4310dcf56e631291e6689abef7ad59a6e572808848",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-014",
+      "sha256": "96a3c9c5ca06f2f34d41e0e100762c37e19074a8148cbf14a02bb829f29a2124",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-015",
+      "sha256": "26aab592621a58b35822d27c4d687c27077e7ff222862a0472e3060c49ec597e",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-016",
+      "sha256": "a95f1b6693b57e90a2ff78f4d39531002c0dcfb50bd23cdaf0bb1bee8f3aefbb",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-017",
+      "sha256": "46147499afa3e284efd11c6257eb580fe91ba46d64ba0565f2509d29614a2ae6",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-018",
+      "sha256": "90fad49aaa874e02e57e8e8e77ac90c559c1e9fc1bc50cf5af017d6f03b10cfb",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-019",
+      "sha256": "c4522f9877735f25586f5f6addc3fa79d74f8004a9af1b4734f2d555a8eff909",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-020",
+      "sha256": "a53d5474773d8abe1637abd62ccccaf085c123a64b35fe1ecc34b1a440df4bd0",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-021",
+      "sha256": "5598070f8c667ee7ae4842d190e6d0215d39c95bc0cde1efc5fdd7ca1a396305",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-022",
+      "sha256": "b85caf99f353d5f5a486f0bcf52708b4dc49f561f726d5dcffc991fd1bef547c",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-023",
+      "sha256": "18a985facfbdeed3365a09cab48b3372abc01083c5902de61b5a21a86c3970bb",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-024",
+      "sha256": "cf154c8c438d7adf09e3a71284fb9e3ca46d96facc0a61edb81ffbd4624fa995",
+      "bytes": 270
+    }
+  ]
+}
