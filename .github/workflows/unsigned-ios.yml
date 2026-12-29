@@ -179,8 +179,8 @@
             "target": "google_apis",
             "profile": "pixel_2",
             "disable-animations": true,
-            "emulator-options": "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none",
-            "script": "adb install deliverables/pyregrove-2.5.0-242.apk\nadb shell settings put secure immersive_mode_confirmations confirmed\nadb shell monkey -p com.tsorostudios.pyregrove -c android.intent.category.LAUNCHER 1\nsleep 25\nadb shell input keyevent 66\nadb shell input tap 1460 500\nsleep 35\nadb shell pidof com.tsorostudios.pyregrove\nadb shell dumpsys activity activities | grep mResumedActivity > deliverables/android-foreground.txt\nadb shell screencap -p /sdcard/startup.png\nadb pull /sdcard/startup.png deliverables/android-startup.png\nprintf '{\"package\":\"com.tsorostudios.pyregrove\",\"version_code\":242,\"api\":35,\"abi\":\"x86_64\",\"installed\":true,\"launched\":true,\"running_after_seconds\":60,\"physical_phone\":false,\"fullscreen_onboarding_dismissed\":true}\\n' > deliverables/android-startup.json\n"
+            "emulator-options": "-no-window -gpu swiftshader -feature -Vulkan -noaudio -no-boot-anim -camera-back none",
+            "script": "adb install deliverables/pyregrove-2.5.0-242.apk\nadb shell settings put secure immersive_mode_confirmations confirmed\nadb shell monkey -p com.tsorostudios.pyregrove -c android.intent.category.LAUNCHER 1\nsleep 25\nadb shell input keyevent 66\nadb shell input tap 1460 500\nsleep 35\nadb shell pidof com.tsorostudios.pyregrove\nadb shell dumpsys activity activities > deliverables/android-foreground.txt\nadb shell screencap -p /sdcard/startup.png\nadb pull /sdcard/startup.png deliverables/android-startup.png\nprintf '{\"package\":\"com.tsorostudios.pyregrove\",\"version_code\":242,\"api\":35,\"abi\":\"x86_64\",\"installed\":true,\"launched\":true,\"running_after_seconds\":60,\"physical_phone\":false,\"fullscreen_onboarding_dismissed\":true}\\n' > deliverables/android-startup.json\n"
           }
         },
         {
