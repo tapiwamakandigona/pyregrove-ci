@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "game": "fliptide",
+  "backend": "godot",
+  "source_commit": "641b39e31d039fdd1c6e0602d1678ffeee58eb1a",
+  "encrypted_sha256": "2ef8396eddfd1dfd7c8ed06dea3062e08a12e38a574ef68e77227640251a4b45",
+  "parts": [
+    {
+      "file": "source.cms.part-000",
+      "sha256": "c121eb44ad35d68011ddf7e6d79ef7c0fb1fc3d36242a198ff10dfaff3336795",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-001",
+      "sha256": "015e15ecbf80759a6b45a4c305af84a1fb575ceaa41341fc65de55733f7f38f6",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-002",
+      "sha256": "cb04d3a31d02db3767dc66126da41d1400b5769bc0dc4d4435f04b2f3e04e04d",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-003",
+      "sha256": "dc074a6fa42d0171ed22b6e5b8a7a29eeb1a80cfe683a119166e5c55b0bde3c0",
+      "bytes": 4194304
+    },
+    {
+      "file": "source.cms.part-004",
+      "sha256": "50dff78c94449ba48e049b09db9f98c14a83b7d4365b6d09820434b51c496436",
+      "bytes": 2931886
+    }
+  ]
+}
