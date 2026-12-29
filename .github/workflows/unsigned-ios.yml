@@ -1,5 +1,5 @@
 {
-  "name": "Pyregrove 2.5.0 243 unsigned iOS",
+  "name": "Pyregrove 2.5.0 243 iOS build and verified Android downloads",
   "on": {
     "push": {
       "branches": [
@@ -12,7 +12,7 @@
   },
   "jobs": {
     "ios": {
-      "runs-on": "macos-26",
+      "runs-on": "macos-15",
       "timeout-minutes": 90,
       "steps": [
         {
@@ -52,6 +52,31 @@
             "path": "deliverables/",
             "if-no-files-found": "error",
             "retention-days": 14
+          }
+        }
+      ]
+    },
+    "android-download": {
+      "runs-on": "ubuntu-24.04",
+      "permissions": {
+        "actions": "read"
+      },
+      "timeout-minutes": 10,
+      "steps": [
+        {
+          "name": "Verify pinned Android archive from the successful bc48d52e Android job",
+          "run": "set -euo pipefail\ngh api \"repos/$GITHUB_REPOSITORY/actions/artifacts/18143485460/zip\" > original.zip\necho '8a365c42d2e7bc604e8cceee791b8fdacf122ab18429a85f50cfcf6cdeecdf13  original.zip' | sha256sum -c -\nmkdir -p verified\nunzip -q -j original.zip 'pyregrove-2.5.0-243.apk' 'pyregrove-2.5.0-243.aab' '*.validation.json' '*.sha256' -d verified\ncd verified\ntest -s pyregrove-2.5.0-243.apk\ntest -s pyregrove-2.5.0-243.aab\nsha256sum -c --ignore-missing *.sha256\n",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "pyregrove-243-signed-android",
+            "path": "verified/",
+            "retention-days": 14,
+            "if-no-files-found": "error"
           }
         }
       ]
